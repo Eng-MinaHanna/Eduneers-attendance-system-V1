@@ -38,7 +38,9 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
     let attendanceChartInstance = null;
     let lastSyncTime = 0; const SYNC_COOLDOWN = 60000;
 
-    let offlineQueue = JSON.parse(localStorage.getItem('offlineQueue')) || [];
+    let offlineQueue = [];
+    try { offlineQueue = JSON.parse(localStorage.getItem('offlineQueue')) || []; if (!Array.isArray(offlineQueue)) offlineQueue = []; }
+    catch (e) { offlineQueue = []; } // corrupted queue must not brick the app
 
     function convertNumerals(str) {
       if (!str) return "";
@@ -76,8 +78,8 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
         overlay.innerHTML = `
           <div class="custom-modal-card">
             <div class="custom-modal-icon-container ${iconClass}">${icon}</div>
-            <h3 class="custom-modal-title">${title}</h3>
-            <p class="custom-modal-message">${message}</p>
+            <h3 class="custom-modal-title">${escapeHtml(title)}</h3>
+            <p class="custom-modal-message">${escapeHtml(message)}</p>
             <div class="custom-modal-actions">
               <button class="custom-modal-btn custom-modal-btn-confirm" id="custom-modal-ok">حسناً 👍</button>
             </div>
@@ -134,8 +136,8 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
         overlay.innerHTML = `
           <div class="custom-modal-card">
             <div class="custom-modal-icon-container ${iconClass}">${icon}</div>
-            <h3 class="custom-modal-title">${title}</h3>
-            <p class="custom-modal-message">${message}</p>
+            <h3 class="custom-modal-title">${escapeHtml(title)}</h3>
+            <p class="custom-modal-message">${escapeHtml(message)}</p>
             <div class="custom-modal-actions">
               <button class="custom-modal-btn custom-modal-btn-cancel" id="custom-modal-cancel">إلغاء ✖️</button>
               <button class="custom-modal-btn custom-modal-btn-confirm" id="custom-modal-confirm">تأكيد 📥</button>
@@ -199,7 +201,7 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
     }
 
     function getAuthParams() {
-      return `&email=${encodeURIComponent(localStorage.getItem('userEmail'))}&token=${encodeURIComponent(localStorage.getItem('sessionToken'))}`;
+      return `&email=${encodeURIComponent(localStorage.getItem('userEmail') || '')}&token=${encodeURIComponent(localStorage.getItem('sessionToken') || '')}`;
     }
 
     function fillGroupSelects() {
@@ -232,37 +234,57 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
       } else { badge.style.display = 'none'; }
     }
 
+    let _syncingOffline = false;
     async function syncOfflineData() {
+      if (_syncingOffline) return;
       if (!navigator.onLine) return showCustomAlert("الإنترنت ما زال مقطوعاً. تأكد من الاتصال أولاً.", "انقطاع الاتصال", "warning");
       if (offlineQueue.length === 0) return;
+      _syncingOffline = true;
 
       showProgress("جاري رفع البيانات المتأخرة للسيرفر...");
       let successCount = 0;
+      const rejected = [];
+      const queueSnapshot = offlineQueue.slice();
+      function finishSync() {
+        _syncingOffline = false;
+        // Keep rejected records (and any pushed mid-sync) — never drop silently.
+        const addedMidSync = offlineQueue.filter(r => !queueSnapshot.includes(r));
+        offlineQueue = rejected.concat(addedMidSync);
+        localStorage.setItem('offlineQueue', JSON.stringify(offlineQueue));
+        updateOfflineBadge(); completeProgress();
+        if (rejected.length > 0) showToast(`⚠️ تمت مزامنة ${successCount}، ورفض السيرفر ${rejected.length} سجل (ما زالت محفوظة)`, "warning");
+        else showToast(`✅ تمت مزامنة ${successCount} سجلات بنجاح!`, "success");
+      }
       function uploadNext(index) {
-        if (index >= offlineQueue.length) {
-          offlineQueue = []; localStorage.setItem('offlineQueue', JSON.stringify(offlineQueue)); updateOfflineBadge(); completeProgress(); showToast(`✅ تمت مزامنة ${successCount} سجلات بنجاح!`, "success"); return;
-        }
-        let record = offlineQueue[index];
-        fetch(`${getEffectiveApi(ATTENDANCE_API_URL)}?action=scan&qrCode=${encodeURIComponent(record.code)}&lectureNum=${encodeURIComponent(record.lecture)}&group=${encodeURIComponent(record.group)}${getAuthParams()}`)
+        if (index >= queueSnapshot.length) { finishSync(); return; }
+        let record = queueSnapshot[index];
+        const attApi = localStorage.getItem(`GROUP_API_${record.group}`) || ATTENDANCE_API_URL;
+        fetch(`${attApi}?action=scan&qrCode=${encodeURIComponent(record.code)}&lectureNum=${encodeURIComponent(record.lecture)}&group=${encodeURIComponent(record.group)}${getAuthParams()}`)
           .then(res => res.json()).then(data => {
             if (data.status === "success" || data.status === "already") {
               successCount++;
               // Auto-save attitude (5) on attendance sync — preserve existing feedback
               let existingF = localStorage.getItem(`fb_${record.code}_${record.lecture}`) ? 1 : 0;
-              fetch(`${getEffectiveApi(GRADES_API_URL)}?action=saveExtra&qrCode=${encodeURIComponent(record.code)}&lectureNum=${encodeURIComponent(record.lecture)}&feedback=${existingF ? 1 : 0}&attitude=5&bonus=0&group=${encodeURIComponent(record.group)}${getAuthParams()}`).catch(e => {});
+              fetch(`${getEffectiveApi(GRADES_API_URL)}?action=saveExtra&qrCode=${encodeURIComponent(record.code)}&lectureNum=${encodeURIComponent(record.lecture)}&feedback=${existingF ? 1 : 0}&attitude=5&group=${encodeURIComponent(record.group)}${getAuthParams()}`).catch(e => {});
               // Track attitude locally for dashboard fallback
               localStorage.setItem(`att_${record.code}_${record.lecture}`, '1');
               // Sync سلوك (5) to personal sheet during offline replay
-              let linksMap = JSON.parse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}');
+              let linksMap = {}; try { linksMap = JSON.parse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}'); } catch (e) { linksMap = {}; }
               let personalApi = linksMap[record.code];
               if (personalApi) {
                 let taskName = "TASK " + record.lecture;
                 fetch(`${personalApi}?action=update&qrCode=${encodeURIComponent(record.code)}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('attitude .10')}&val=5`).catch(e => {});
               }
+            } else {
+              rejected.push(record);
             }
             uploadNext(index + 1);
           }).catch(err => {
-            offlineQueue = offlineQueue.slice(index); localStorage.setItem('offlineQueue', JSON.stringify(offlineQueue)); updateOfflineBadge(); completeProgress(); showToast("❌ انقطع الاتصال أثناء المزامنة. حاول مجدداً.", "error");
+            _syncingOffline = false;
+            const remaining = queueSnapshot.slice(index);
+            const addedMidSync = offlineQueue.filter(r => !queueSnapshot.includes(r));
+            offlineQueue = rejected.concat(remaining, addedMidSync);
+            localStorage.setItem('offlineQueue', JSON.stringify(offlineQueue)); updateOfflineBadge(); completeProgress(); showToast("❌ انقطع الاتصال أثناء المزامنة. حاول مجدداً.", "error");
           });
       }
       uploadNext(0);
@@ -338,8 +360,6 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
 
           const isLocalhost = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
           const activeClientId = isLocalhost ? oldClientId : newClientId;
-
-          console.log("[Google Sign-In] Using Client ID:", activeClientId);
 
           google.accounts.id.initialize({
             client_id: activeClientId,
@@ -462,7 +482,7 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
       }
       if (groupBadge) { groupBadge.innerText = userGroup; groupBadge.style.display = 'flex'; }
 
-      document.body.className = document.body.classList.contains('dark-mode') ? 'dark-mode ' : '';
+      document.body.className = [document.body.classList.contains('dark-mode') ? 'dark-mode' : '', document.body.classList.contains('performance-mode') ? 'performance-mode' : ''].join(' ').trim();
 
       if (userRole === 'Owner') { document.body.classList.add('role-owner'); }
       else if (userRole === 'CO-Founder') { document.body.classList.add('role-co-founder'); }
@@ -497,8 +517,15 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
       }
     }
 
-    function logout() { localStorage.clear(); toggleSidebar(); checkAuth(); location.reload(); }
-    function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); document.getElementById('overlay').classList.toggle('show'); }
+    function logout() {
+      const keep = { darkMode: localStorage.getItem('darkMode'), performanceMode: localStorage.getItem('performanceMode'), offlineQueue: localStorage.getItem('offlineQueue') };
+      localStorage.clear();
+      if (keep.darkMode !== null) localStorage.setItem('darkMode', keep.darkMode);
+      if (keep.performanceMode !== null) localStorage.setItem('performanceMode', keep.performanceMode);
+      if (keep.offlineQueue !== null) localStorage.setItem('offlineQueue', keep.offlineQueue);
+      checkAuth(); location.reload();
+    }
+    function toggleSidebar() { const sb = document.getElementById('sidebar'); const ov = document.getElementById('overlay'); if (sb) sb.classList.toggle('open'); if (ov) ov.classList.toggle('show'); }
 
     function switchView(viewId, tabElement = null) {
       if (currentView === 'scanner' && viewId !== 'scanner') stopLiveCamera();
@@ -595,7 +622,7 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
       let code = convertNumerals(rawCode);
 
       if (/^\d+$/.test(code)) {
-        const userRole = localStorage.getItem('userRole').toUpperCase();
+        const userRole = (localStorage.getItem('userRole') || '').toUpperCase();
         if ((userRole === 'OWNER' || userRole === 'CO-FOUNDER' || userRole === 'TEAM MANAGER' || userRole === 'ADMIN') && !document.getElementById('globalGroupSelect').value) {
           return showCustomAlert("برجاء تحديد الجروب من الأعلى قبل كتابة الأرقام.", "تنبيه الجروب", "warning");
         }
@@ -614,7 +641,7 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
       studentCode = studentCode.toUpperCase();
       if (!studentCode.endsWith("EDUR9")) { studentCode = studentCode + "EDUR9"; }
 
-      const role = localStorage.getItem('userRole').toUpperCase();
+      const role = (localStorage.getItem('userRole') || '').toUpperCase();
       if (role === 'OWNER' || role === 'CO-FOUNDER' || role === 'TEAM MANAGER' || role === 'CADRE LEADER' || role === 'ADMIN') {
         const match = studentCode.match(/^[A-Z]+/);
         if (match) {
@@ -669,15 +696,15 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
         let score = (scanExtraData.scores || []).find(s => s.id === studentCode);
         let extraTotal = score ? parseFloat(score.total) || 0 : 0;
         if (!existingF && extraTotal >= 5) existingF = 1;
-        fetch(`${getEffectiveApi(GRADES_API_URL)}?action=saveExtra&qrCode=${encodeURIComponent(studentCode)}&lectureNum=${encodeURIComponent(lec)}&feedback=${existingF ? 1 : 0}&attitude=5&bonus=0&group=${encodeURIComponent(group)}${getAuthParams()}`).catch(e => {});
+        fetch(`${getEffectiveApi(GRADES_API_URL)}?action=saveExtra&qrCode=${encodeURIComponent(studentCode)}&lectureNum=${encodeURIComponent(lec)}&feedback=${existingF ? 1 : 0}&attitude=5&group=${encodeURIComponent(group)}${getAuthParams()}`).catch(e => {});
       }).catch(e => {
-        fetch(`${getEffectiveApi(GRADES_API_URL)}?action=saveExtra&qrCode=${encodeURIComponent(studentCode)}&lectureNum=${encodeURIComponent(lec)}&feedback=${existingF ? 1 : 0}&attitude=5&bonus=0&group=${encodeURIComponent(group)}${getAuthParams()}`).catch(e2 => {});
+        fetch(`${getEffectiveApi(GRADES_API_URL)}?action=saveExtra&qrCode=${encodeURIComponent(studentCode)}&lectureNum=${encodeURIComponent(lec)}&feedback=${existingF ? 1 : 0}&attitude=5&group=${encodeURIComponent(group)}${getAuthParams()}`).catch(e2 => {});
       });
       // Track attitude locally for dashboard fallback
       localStorage.setItem(`att_${studentCode}_${lec}`, '1');
 
       // 2️⃣ إرسال 15 درجة حضور + سلوك إلى شيت الطالب الفردي ⚡
-      let linksMap = JSON.parse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}');
+      let linksMap = {}; try { linksMap = JSON.parse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}'); } catch (e) { linksMap = {}; }
       let personalApi = linksMap[studentCode];
 
       if (personalApi) {
@@ -685,7 +712,6 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
         // Attendance
         fetch(`${personalApi}?action=update&qrCode=${encodeURIComponent(studentCode)}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('attendance .15')}&val=15`)
           .then(r => r.json())
-          .then(res => console.log("Personal Sheet Attendance Synced:", res))
           .catch(e => console.error("Personal Sheet Attendance Sync Error:", e));
 
         // سلوك (5) auto — check if فيدباك was already set to avoid overwriting
@@ -698,14 +724,12 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
           let combinedAtt = 5 + (hasFeedback ? 5 : 0);
           fetch(`${personalApi}?action=update&qrCode=${encodeURIComponent(studentCode)}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('attitude .10')}&val=${combinedAtt}`)
             .then(r => r.json())
-            .then(res => console.log("Personal Sheet Attitude Synced:", res))
             .catch(e => console.error("Personal Sheet Attitude Sync Error:", e));
         }).catch(e => {
           // Fallback: just سلوك 5
           fetch(`${personalApi}?action=update&qrCode=${encodeURIComponent(studentCode)}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('attitude .10')}&val=5`).catch(e => {});
         });
       } else {
-        console.log("No personal API linked for student:", studentCode);
       }
     }
     function loadDashboard() {
@@ -723,7 +747,7 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
     function renderTable(dataArray) {
       const tbody = document.getElementById('attendeesList');
       if (dataArray.length === 0) { tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding: 30px;">لا نتائج</td></tr>`; return; }
-      tbody.innerHTML = dataArray.map(a => `<tr id="row-${a.id}"><td style="font-weight: 800; color: var(--electric-blue); font-family: monospace;">${a.id}</td> <td style="font-weight:600;">${a.name}</td> <td><span class="status-badge">${a.time}</span></td><td><button class="btn-danger btn-small" id="btn-del-${a.id}" onclick="deleteAttendance('${a.id}')" style="transition: 0.3s;">إلغاء 🗑️</button></td></tr>`).join('');
+      tbody.innerHTML = dataArray.map(a => `<tr id="row-${escapeHtml(a.id)}"><td style="font-weight: 800; color: var(--electric-blue); font-family: monospace;">${escapeHtml(a.id)}</td> <td style="font-weight:600;">${escapeHtml(a.name)}</td> <td><span class="status-badge">${escapeHtml(a.time)}</span></td><td><button class="btn-danger btn-small" id="btn-del-${escapeHtml(a.id)}" onclick="deleteAttendance('${escapeJsString(a.id)}')" style="transition: 0.3s;">إلغاء 🗑️</button></td></tr>`).join('');
     }
 
     function filterDashboard() { const query = document.getElementById('searchInput').value.toLowerCase(); renderTable(allAttendees.filter(a => (a.name || "").toLowerCase().includes(query) || (a.id || "").toString().toLowerCase().includes(query))); }
@@ -791,19 +815,16 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
             allAttendees = allAttendees.filter(a => a.id !== studentCode);
 
             // ⚡ مزامنة الحذف مع شيت الطالب الفردي
-            let linksMap = JSON.parse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}');
+            let linksMap = {}; try { linksMap = JSON.parse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}'); } catch (e) { linksMap = {}; }
             let personalApi = linksMap[studentCode];
             if (personalApi) {
               let taskName = "TASK " + lec;
-              console.log("Syncing deletion to personal sheet:", personalApi);
               fetch(`${personalApi}?action=update&qrCode=${encodeURIComponent(studentCode)}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('attendance .15')}&val=0`)
                 .then(r => r.json())
-                .then(res => console.log("Personal Sheet Deletion Synced:", res))
                 .catch(e => console.error("Personal Sheet Deletion Sync Error:", e));
               // حذف السلوك أيضاً من الشيت الفردي
               fetch(`${personalApi}?action=update&qrCode=${encodeURIComponent(studentCode)}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('attitude .10')}&val=0`)
                 .then(r => r.json())
-                .then(res => console.log("Personal Sheet Attitude Deletion Synced:", res))
                 .catch(e => console.error("Personal Sheet Attitude Deletion Sync Error:", e));
             }
 
@@ -826,7 +847,9 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
               }
               fetch(`${getEffectiveApi(GRADES_API_URL)}?action=saveExtra&qrCode=${encodeURIComponent(studentCode)}&lectureNum=${encodeURIComponent(lec)}&feedback=${existingFeedback ? 1 : 0}&attitude=0&bonus=${existingBonus}&group=${encodeURIComponent(group)}${getAuthParams()}`).catch(e => {});
             }).catch(e => {
-              fetch(`${getEffectiveApi(GRADES_API_URL)}?action=saveExtra&qrCode=${encodeURIComponent(studentCode)}&lectureNum=${encodeURIComponent(lec)}&feedback=0&attitude=0&bonus=0&group=${encodeURIComponent(group)}${getAuthParams()}`).catch(e2 => {});
+              // Do NOT zero feedback/bonus here: a failed read must not
+              // wipe grades that were already recorded.
+              showToast("⚠️ تم حذف الحضور، لكن تعذّر تحديث السلوك — راجعه يدوياً", "warning");
             });
           } else {
             showToast(data.message, "error"); loadDashboard();
@@ -840,7 +863,8 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
       if (allAttendees.length === 0) return showCustomAlert("لا توجد بيانات حضور لتصديرها.", "تصدير فارغ", "warning");
       const lec = document.getElementById('lecture').value; const group = localStorage.getItem('userGroup') || "Group A";
       let csvContent = "\uFEFFكود الطالب,الاسم بالكامل,وقت التوثيق\n";
-      allAttendees.forEach(student => { let safeName = student.name.replace(/,/g, " "); csvContent += `${student.id},${safeName},${student.time}\n`; });
+      const csvCell = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+      allAttendees.forEach(student => { csvContent += [csvCell(student.id), csvCell(student.name), csvCell(student.time)].join(',') + "\n"; });
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' }); const link = document.createElement("a");
       link.href = URL.createObjectURL(blob); link.download = `Report_${group}_Lec_${lec}.csv`; link.click(); showToast("✅ تم التصدير", "success");
     }
@@ -986,9 +1010,9 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
         }
 
         tableContent += `<tr>
-          <td style="font-size:13px; line-height: 1.5; color: inherit;"><b>${u.name}</b><br><span style="color:var(--text-muted); font-family:monospace;">${u.email}</span></td> 
+          <td style="font-size:13px; line-height: 1.5; color: inherit;"><b>${escapeHtml(u.name)}</b><br><span style="color:var(--text-muted); font-family:monospace;">${escapeHtml(u.email)}</span></td> 
           <td>
-            <select class="role-select" onchange="changeUserRole('${u.email}', this.value)" ${isProtected ? 'disabled title="مغلق - صلاحية عليا"' : ''}>
+            <select class="role-select" onchange="changeUserRole('${escapeJsString(u.email)}', this.value)" ${isProtected ? 'disabled title="مغلق - صلاحية عليا"' : ''}>
               <option value="Cadre" ${u.role === 'Cadre' || u.role === 'User' ? 'selected' : ''}>Cadre</option>
               <option value="Coordinator" ${u.role === 'Coordinator' || u.role === 'Manager' ? 'selected' : ''}>Coordinator</option>
               <option value="Team Manager" ${u.role === 'Team Manager' || u.role === 'Admin' ? 'selected' : ''}>Team Manager</option>
@@ -996,11 +1020,11 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
             </select>
           </td>
           <td>
-            <select class="role-select" onchange="changeUserGroup('${u.email}', this.value)" ${isProtected ? 'disabled' : ''}>
+            <select class="role-select" onchange="changeUserGroup('${escapeJsString(u.email)}', this.value)" ${isProtected ? 'disabled' : ''}>
               ${groupOptions}
             </select>
           </td>
-          <td>${isProtected ? '<span style="font-size:12px; color:var(--electric-blue); font-weight:800; background:rgba(0, 210, 255, 0.1); padding:4px 8px; border-radius:8px;">🔒 محمي</span>' : `<button class="btn-danger btn-small" onclick="deleteUser('${u.email}')">عزل 🗑️</button>`}</td>
+          <td>${isProtected ? '<span style="font-size:12px; color:var(--electric-blue); font-weight:800; background:rgba(0, 210, 255, 0.1); padding:4px 8px; border-radius:8px;">🔒 محمي</span>' : `<button class="btn-danger btn-small" onclick="deleteUser('${escapeJsString(u.email)}')">عزل 🗑️</button>`}</td>
         </tr>`;
       });
       tbody.innerHTML = tableContent;
@@ -1034,13 +1058,13 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
           completeProgress();
           if (data.status === 'success') { showToast("✅ تم توثيق المستخدم", "success"); document.getElementById('newUserName').value = ''; document.getElementById('newUserEmail').value = ''; document.getElementById('newUserPass').value = ''; loadUsers(); }
           else { showToast(data.message, "error"); }
-        });
+        }).catch(err => { completeProgress(); showToast("❌ خطأ في الاتصال.", "error"); });
     }
 
     async function deleteUser(email) {
       if (!await showCustomConfirm("هل أنت متأكد من قرار عزل هذا المستخدم وسحب صلاحياته بالكامل؟", "تأكيد العزل", "warning")) return;
       showProgress("تدمير الصلاحيات...");
-      fetch(`${LOGIN_API_URL}?action=deleteUser&targetEmail=${encodeURIComponent(email)}${getAuthParams()}`).then(res => res.json()).then(data => { completeProgress(); if (data.status === 'success') { showToast("✅ تم العزل", "success"); loadUsers(); } else { showToast(data.message, "error"); } });
+      fetch(`${LOGIN_API_URL}?action=deleteUser&targetEmail=${encodeURIComponent(email)}${getAuthParams()}`).then(res => res.json()).then(data => { completeProgress(); if (data.status === 'success') { showToast("✅ تم العزل", "success"); loadUsers(); } else { showToast(data.message, "error"); } }).catch(err => { completeProgress(); showToast("❌ خطأ في الاتصال.", "error"); });
     }
 
     let allGroupStudentsForMail = [];
@@ -1068,8 +1092,8 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
             allGroupStudentsForMail.forEach(s => {
               html += `
                     <div class="option-item">
-                       <input type="checkbox" class="cb-mail-student" value="${s.id}" onchange="updateMailSelectText()">
-                       <label style="flex:1; cursor:pointer;" onclick="this.previousElementSibling.click()">${s.name} (${s.id})</label>
+                       <input type="checkbox" class="cb-mail-student" value="${escapeHtml(s.id)}" onchange="updateMailSelectText()">
+                       <label style="flex:1; cursor:pointer;" onclick="this.previousElementSibling.click()">${escapeHtml(s.name)} (${escapeHtml(s.id)})</label>
                     </div>`;
             });
             listContainer.innerHTML = html;
@@ -1116,7 +1140,7 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
         const icon = f.type.includes('pdf') ? '📄' : '🖼️';
         label.innerHTML = `
           <div style="font-size:28px; margin-bottom:6px;">${icon}</div>
-          <div style="font-weight:800; color:var(--accent);">${f.name}</div>
+          <div style="font-weight:800; color:var(--accent);">${escapeHtml(f.name)}</div>
           <div style="font-size:12px; color:var(--text-muted); margin-top:3px;">${size} MB — جاهز للإرفاق ✅</div>
         `;
       } else {
@@ -1230,6 +1254,12 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
       });
     }
     
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', (event) => {
+        if (event.data && event.data.type === 'FLUSH_OFFLINE_QUEUE' && offlineQueue.length > 0 && navigator.onLine) syncOfflineData();
+      });
+    }
+
     // Function to trigger install prompt
     function installPWA() {
       if (deferredPrompt) {

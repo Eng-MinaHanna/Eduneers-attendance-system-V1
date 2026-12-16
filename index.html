@@ -1,18 +1,20 @@
 <!DOCTYPE html>
-<html dir="rtl">
+<html dir="rtl" lang="ar">
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title> Attendance System | Eduneers </title>
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="index.css?v=1.0.1">
+  <link rel="stylesheet" href="index.css?v=2.0.0">
   <script src="https://unpkg.com/html5-qrcode"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js"></script>
-    <script src="sidebar.js"></script>
+    <script src="sidebar.js?v=2.0.0"></script>
 
+    <meta name="theme-color" content="#0f172a">
+    <link rel="stylesheet" href="theme.css?v=2.0.0">
+    <script src="shared.js?v=2.0.0"></script>
 </head>
 
 <body class="dark-mode">
@@ -47,9 +49,9 @@
           onchange="changeGlobalGroup(this.value)"></select>
         <span id="groupBadge" class="nav-badge group-badge" style="display: none;"></span>
         <span id="roleBadge" class="nav-badge role-badge" style="display: none;"></span>
-        <button class="nav-btn" id="themeToggle" onclick="toggleDarkMode()">☀️</button>
+        <button class="nav-btn" id="themeToggle" aria-label="تبديل الوضع الليلي" onclick="toggleDarkMode()">☀️</button>
         <button class="nav-btn" id="perfToggle" onclick="togglePerformanceMode()" title="وضع الأداء">⚡</button>
-        <button class="nav-btn" id="menuBtn" onclick="toggleSidebar()">☰</button>
+        <button class="nav-btn" aria-label="فتح القائمة" onclick="toggleSidebar()">☰</button>
       </div>
     </div>
   </div>
@@ -70,7 +72,7 @@
   </div>
 
   <div class="container">
-    <div id="toast"></div>
+    <div id="toast" role="status" aria-live="polite"></div>
     <div id="offlineBadge" onclick="syncOfflineData()">📶 لديك بيانات غير مزامنة (<span id="offlineCount">0</span>).
       اضغط للرفع!</div>
 
@@ -78,7 +80,7 @@
       style="background: var(--card-bg); padding: 15px; border-radius: 16px; margin-bottom: 20px; border: 1px solid rgba(255,255,255,0.1); text-align:center; box-shadow: 0 10px 20px rgba(0,0,0,0.05); display:none;">
       <div style="margin-bottom: 15px;">
         <label
-          style="font-weight: 800; color: var(--electric-blue); font-size: 13px; display:block; margin-bottom:10px;">رقم
+          style="font-weight: 800; color: var(--electric-blue); font-size: 13px; display:block; margin-bottom:10px;" for="lecture">رقم
           المحاضرة المستهدفة</label>
         <select id="lecture" style="margin-bottom: 0; max-width: 300px;">
         </select>
@@ -314,7 +316,7 @@
               <input type="number" id="batchAttLec" value="1" min="1" max="50" style="font-size:14px; width:100%; padding:12px; border:1px solid rgba(0,210,255,0.3); background:var(--card-bg); color:var(--text-main); border-radius:10px; box-sizing:border-box; text-align:center; font-weight:bold;">
             </div>
             <div>
-              <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;">⚙️ الإجراء المطلوب:</label>
+              <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;" for="batchAttMode">⚙️ الإجراء المطلوب:</label>
               <select id="batchAttMode" style="font-size:13px; width:100%; padding:12px; border:1px solid rgba(0,210,255,0.3); background:var(--card-bg); color:var(--text-main); border-radius:10px; box-sizing:border-box; font-weight:bold;">
                 <option value="present">⚡ تسجيل حضور + سلوك (Present + Attitude)</option>
               </select>
@@ -322,17 +324,17 @@
           </div>
 
           <div style="border-top: 1px solid rgba(128,128,128,0.15); padding-top: 15px; margin-bottom: 15px;">
-            <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;">📁 1. رفع ملف Excel (.xlsx .xls):</label>
+            <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;" for="batchAttFileInput">📁 1. رفع ملف Excel (.xlsx .xls):</label>
             <input type="file" id="batchAttFileInput" accept=".xlsx,.xls" style="font-size:12px; width:100%; padding:10px; border:1px dashed rgba(0,210,255,0.4); background:rgba(0,210,255,0.03); color:var(--text-main); border-radius:10px; box-sizing:border-box;">
           </div>
 
           <div style="border-top: 1px solid rgba(128,128,128,0.15); padding-top: 15px; margin-bottom: 15px;">
-            <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;">🔗 2. أو رابط Google Sheet (منشور كـ CSV):</label>
+            <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;" for="batchAttSheetUrl">🔗 2. أو رابط Google Sheet (منشور كـ CSV):</label>
             <input type="url" id="batchAttSheetUrl" placeholder="https://docs.google.com/spreadsheets/d/.../export?format=csv" style="font-size:12px; width:100%; padding:12px; border:1px solid rgba(128,128,128,0.2); background:var(--card-bg); color:var(--text-main); border-radius:10px; box-sizing:border-box;">
           </div>
 
           <div style="border-top: 1px solid rgba(128,128,128,0.15); padding-top: 15px; margin-bottom: 15px;">
-            <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;">✏️ 3. أو أدخل الأكواد يدوياً (كود واحد في كل سطر أو مفصولة بـ فاصلة):</label>
+            <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;" for="batchAttManualCodes">✏️ 3. أو أدخل الأكواد يدوياً (كود واحد في كل سطر أو مفصولة بـ فاصلة):</label>
             <textarea id="batchAttManualCodes" placeholder="A1EDUR9&#10;A2EDUR9&#10;A15EDUR9" style="font-size:13px; width:100%; padding:12px; border:1px solid rgba(128,128,128,0.2); background:var(--card-bg); color:var(--text-main); border-radius:10px; box-sizing:border-box; min-height:90px; resize:vertical; font-family:monospace; direction:ltr; text-align:left;"></textarea>
           </div>
 
@@ -384,8 +386,8 @@
           <p style="color: var(--text-muted); font-size: 15px; font-weight: 600;"> Attendance System | Eduneers </p>
         </div>
 
-        <input type="email" id="loginEmail" placeholder="البريد الإلكتروني...">
-        <input type="password" id="loginPassword" placeholder="كلمة المرور...">
+        <input type="email" id="loginEmail" autocomplete="username" placeholder="البريد الإلكتروني...">
+        <input type="password" id="loginPassword" autocomplete="current-password" placeholder="كلمة المرور...">
         <button class="btn-primary" onclick="handleManualLogin()">دخول آمن 🔐</button>
 
         <div class="divider">
@@ -398,8 +400,8 @@
 
   </div>
   <script src="config.js"></script>
-  <script src="index.js?v=1.0.1"></script>
-  <script src="batch-attendance.js"></script>
+  <script src="index.js?v=2.0.0"></script>
+  <script src="batch-attendance.js?v=2.0.0"></script>
   
 </body>
 

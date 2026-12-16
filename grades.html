@@ -1,17 +1,19 @@
 <!DOCTYPE html>
-<html dir="rtl">
+<html dir="rtl" lang="ar">
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title> Eduneers | Grades System </title>
     <link rel="manifest" href="manifest.json">
-    <link rel="stylesheet" href="grades.css?v=1.0.5">
+    <link rel="stylesheet" href="grades.css?v=2.0.0">
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="preload" href="https://cdn.jsdelivr.net/npm/chart.js" as="script">
     <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
-    <script src="https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js"></script>
-    <script src="sidebar.js"></script>
+    <script src="sidebar.js?v=2.0.0"></script>
+    <meta name="theme-color" content="#0f172a">
+    <link rel="stylesheet" href="theme.css?v=2.0.0">
+    <script src="shared.js?v=2.0.0"></script>
 </head>
 
 <body class="dark-mode">
@@ -53,9 +55,9 @@
                     style="font-size: 11px; font-weight: 800; background: rgba(0, 210, 255, 0.1); color: var(--electric-blue); padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(0, 210, 255, 0.3); display: none; white-space: nowrap; flex-shrink: 0;"></span>
                 <span id="roleBadge" class="nav-badge role-badge"
                     style="font-size: 11px; font-weight: 800; background: rgba(245, 176, 65, 0.1); color: var(--accent); padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(245, 176, 65, 0.3); display: none; white-space: nowrap; flex-shrink: 0;"></span>
-                <button class="nav-btn" onclick="toggleDarkMode()">🌓</button>
+                <button class="nav-btn" id="themeToggle" aria-label="تبديل الوضع الليلي" onclick="toggleDarkMode()">🌓</button>
                 <button class="nav-btn" id="perfToggle" onclick="togglePerformanceMode()" title="وضع الأداء">⚡</button>
-                <button class="nav-btn" onclick="toggleSidebar()">☰</button>
+                <button class="nav-btn" aria-label="فتح القائمة" onclick="toggleSidebar()">☰</button>
             </div>
         </div>
     </div>
@@ -64,7 +66,7 @@
     <div class="sidebar" id="sidebar"></div>
 
     <div class="container">
-        <div id="toast"></div>
+        <div id="toast" role="status" aria-live="polite"></div>
 
         <div >
         </div>
@@ -77,11 +79,11 @@
                 <h3 style="color:var(--accent); text-align:center; font-size:24px; font-weight:800;">استعلام شامل عن
                     متدرب</h3>
 
-                <label style="font-size:13px; font-weight:bold; color:var(--text-muted);">رقم الطالب</label>
+                <label style="font-size:13px; font-weight:bold; color:var(--text-muted);" for="searchCode">رقم الطالب</label>
                 <input type="text" id="searchCode" placeholder="أدخل الرقم...">
 
                 <div class="filter-box">
-                    <label style="font-size:13px; font-weight:bold;">حصر التقييم من محاضرة</label>
+                    <label style="font-size:13px; font-weight:bold;" for="dbSearchInput">حصر التقييم من محاضرة</label>
                     <div>
                         <input type="number" id="sfL" value="1" class="small-input"> إلى <input type="number" id="stL"
                             value="5" class="small-input">
@@ -138,11 +140,11 @@
                             <input type="text" id="dbSearchInput" placeholder="ابحث بالاسم أو رقم كود الطالب..." oninput="filterDashboardStudents()" style="margin: 0; width: 100%; box-sizing: border-box; padding: 12px; border-radius: 10px; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); color: #fff;">
                         </div>
                         <div>
-                            <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;">من محاضرة:</label>
+                            <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;" for="dbLecFrom">من محاضرة:</label>
                             <input type="number" id="dbLecFrom" value="1" min="1" max="20" onchange="onDashboardLectureChange()" style="margin: 0; width: 100%; box-sizing: border-box; padding: 12px; border-radius: 10px; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); color: #fff;">
                         </div>
                         <div>
-                            <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;">إلى محاضرة:</label>
+                            <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;" for="dbLecTo">إلى محاضرة:</label>
                             <input type="number" id="dbLecTo" value="1" min="1" max="20" onchange="onDashboardLectureChange()" style="margin: 0; width: 100%; box-sizing: border-box; padding: 12px; border-radius: 10px; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); color: #fff;">
                         </div>
                         <div style="display: flex; gap: 10px;">
@@ -240,17 +242,17 @@
                 </div>
 
                 <div style="margin-bottom: 15px;">
-                    <label style="font-size:13px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;">بونص إضافي (Bonus)</label>
+                    <label style="font-size:13px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;" for="dbModalValBonus">بونص إضافي (Bonus)</label>
                     <input type="number" id="dbModalValBonus" placeholder="0" style="margin: 0; width: 100%; box-sizing: border-box; padding: 12px; border-radius: 10px; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); color: #fff;">
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px;">
                     <div>
-                        <label style="font-size:13px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;">درجة التاسك</label>
+                        <label style="font-size:13px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;" for="dbModalValTask">درجة التاسك</label>
                         <input type="number" id="dbModalValTask" placeholder="من 70" style="margin: 0; width: 100%; box-sizing: border-box; padding: 12px; border-radius: 10px; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); color: #fff;">
                     </div>
                     <div>
-                        <label style="font-size:13px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;">درجة الكويز</label>
+                        <label style="font-size:13px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;" for="dbModalValQuiz">درجة الكويز</label>
                         <input type="number" id="dbModalValQuiz" placeholder="الدرجة" style="margin: 0; width: 100%; box-sizing: border-box; padding: 12px; border-radius: 10px; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); color: #fff;">
                     </div>
                 </div>
@@ -269,7 +271,7 @@
                     🏆 لوحة متفوقي الجروب</h3>
 
                 <div class="filter-box">
-                    <label style="font-size:14px; font-weight:bold; margin-bottom:10px; display:block;">تحديد النطاق
+                    <label style="font-size:14px; font-weight:bold; margin-bottom:10px; display:block;" for="groupApiInput">تحديد النطاق
                         الزمني للتقييم</label>
                     <div style="display:flex; justify-content:center; align-items:center; gap:10px;">
                         من <input type="number" id="fL" value="1" class="small-input"> إلى <input type="number" id="tL"
@@ -382,12 +384,12 @@
                     <!-- Add student link fields -->
                     <div id="links-form-grid" style="display:grid; grid-template-columns: 1fr 2fr; gap:12px; margin-bottom:20px;">
                         <div>
-                            <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;">كود الطالب:</label>
+                            <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;" for="targetStudentCode">كود الطالب:</label>
                             <input type="text" id="targetStudentCode" placeholder="مثال: K1"
                                 style="font-size:12px; width:100%; border:1px solid rgba(0, 210, 255, 0.2); background: rgba(0,0,0,0.2); color:#fff; padding:12px; border-radius:10px; box-sizing:border-box; text-align:center;">
                         </div>
                         <div>
-                            <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;">رابط الـ API الفردي للملف:</label>
+                            <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;" for="personalApiInput">رابط الـ API الفردي للملف:</label>
                             <input type="text" id="personalApiInput" placeholder="ضع رابط الـ API الفردي هنا..."
                                 style="font-size:12px; width:100%; border:1px solid rgba(0, 210, 255, 0.2); background: rgba(0,0,0,0.2); color:#fff; padding:12px; border-radius:10px; box-sizing:border-box;">
                         </div>
@@ -452,12 +454,12 @@
 
                     <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-bottom:20px;">
                         <div>
-                            <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;">رقم الكويز المستهدف:</label>
+                            <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;" for="setQNum">رقم الكويز المستهدف:</label>
                             <select id="setQNum" onchange="loadSettingMax()" style="font-size:12px; padding:12px; width:100%; border-radius:10px; background:rgba(0,0,0,0.2); border:1px solid rgba(255,255,255,0.1); color:#fff; box-sizing:border-box;">
                             </select>
                         </div>
                         <div>
-                            <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;">درجة النهاية العظمى:</label>
+                            <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;" for="setQMax">درجة النهاية العظمى:</label>
                             <input type="number" id="setQMax" placeholder="مثلاً: 15" style="font-size:12px; padding:12px; width:100%; border-radius:10px; background:rgba(0,0,0,0.2); border:1px solid rgba(255,255,255,0.1); color:#fff; box-sizing:border-box;">
                         </div>
                     </div>
@@ -477,12 +479,12 @@
 
                 <div style="display:flex; gap:12px; margin-bottom:20px; align-items:end; flex-wrap:wrap;">
                     <div style="flex:2; min-width:200px;">
-                        <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;">اسم البند:</label>
+                        <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;" for="rubricNewName">اسم البند:</label>
                         <input type="text" id="rubricNewName" placeholder="مثال: تنضيف المعماري ونغيير لونه"
                             style="font-size:12px; width:100%; padding:12px; border:1px solid rgba(128,128,128,0.15); background:var(--card-bg); color:var(--text-main); border-radius:10px; box-sizing:border-box;">
                     </div>
                     <div style="flex:1; min-width:100px;">
-                        <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;">الدرجة القصوى:</label>
+                        <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;" for="rubricNewMax">الدرجة القصوى:</label>
                         <input type="number" id="rubricNewMax" value="10" min="1" max="70"
                             style="font-size:12px; width:100%; padding:12px; border:1px solid rgba(128,128,128,0.15); background:var(--card-bg); color:var(--text-main); border-radius:10px; box-sizing:border-box; text-align:center;">
                     </div>
@@ -512,25 +514,25 @@
 
                 <div style="background: var(--card-bg); border-radius: 16px; padding: 20px; margin-bottom: 20px; border: 1px solid rgba(128,128,128,0.15);">
                     <div style="margin-bottom: 15px;">
-                        <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;">رقم المحاضرة (Lecture):</label>
+                        <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;" for="fbImportLec">رقم المحاضرة (Lecture):</label>
                         <input type="number" id="fbImportLec" value="1" min="1" max="50"
                             style="font-size:14px; width:100%; padding:12px; border:1px solid rgba(0,210,255,0.2); background:var(--card-bg); color:var(--text-main); border-radius:10px; box-sizing:border-box; text-align:center;">
                     </div>
 
                     <div style="border-top: 1px solid rgba(128,128,128,0.1); padding-top: 15px; margin-bottom: 15px;">
-                        <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;">📁 رفع ملف Excel (.xlsx .xls):</label>
+                        <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;" for="fbFileInput">📁 رفع ملف Excel (.xlsx .xls):</label>
                         <input type="file" id="fbFileInput" accept=".xlsx,.xls"
                             style="font-size:12px; width:100%; padding:10px; border:1px dashed rgba(0,210,255,0.3); background:var(--card-bg); color:var(--text-main); border-radius:10px; box-sizing:border-box;">
                     </div>
 
                     <div style="border-top: 1px solid rgba(128,128,128,0.1); padding-top: 15px; margin-bottom: 15px;">
-                        <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;">🔗 أو رابط Google Sheet (منشور كـ CSV):</label>
+                        <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;" for="fbSheetUrl">🔗 أو رابط Google Sheet (منشور كـ CSV):</label>
                         <input type="url" id="fbSheetUrl" placeholder="https://docs.google.com/spreadsheets/d/.../export?format=csv"
                             style="font-size:12px; width:100%; padding:12px; border:1px solid rgba(128,128,128,0.15); background:var(--card-bg); color:var(--text-main); border-radius:10px; box-sizing:border-box;">
                     </div>
 
                     <div style="border-top: 1px solid rgba(128,128,128,0.1); padding-top: 15px; margin-bottom: 15px;">
-                        <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;">✏️ أو أدخل الأكواد يدوياً (كود واحد في كل سطر):</label>
+                        <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;" for="fbManualCodes">✏️ أو أدخل الأكواد يدوياً (كود واحد في كل سطر):</label>
                         <textarea id="fbManualCodes" placeholder="K2EDUR9&#10;A5EDUR9&#10;B12EDUR9" style="font-size:12px; width:100%; padding:12px; border:1px solid rgba(128,128,128,0.15); background:var(--card-bg); color:var(--text-main); border-radius:10px; box-sizing:border-box; min-height:100px; resize:vertical;"></textarea>
                     </div>
 
@@ -565,7 +567,7 @@
 
     </div>
     <script src="config.js"></script>
-    <script src="grades.js?v=1.0.11"></script>
+    <script src="grades.js?v=2.0.0"></script>
 </body>
 
 </html>

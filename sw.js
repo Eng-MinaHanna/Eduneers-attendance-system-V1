@@ -1,24 +1,35 @@
 // Eduneers Service Worker - PWA Support
-const CACHE_NAME = 'eduneers-v1.0.12';
-const STATIC_CACHE = 'eduneers-static-v1.0.12';
-const DYNAMIC_CACHE = 'eduneers-dynamic-v1.0.12';
+const CACHE_NAME = 'eduneers-v2.0.0';
+const STATIC_CACHE = 'eduneers-static-v2.0.0';
+const DYNAMIC_CACHE = 'eduneers-dynamic-v2.0.0';
 
 // Files to cache immediately — local files only. CDN URLs are deliberately
 // NOT in this list: cache.addAll() fails the whole install if any one
 // asset fails, and a single CDN outage must not break the PWA install.
+// Relative to the service-worker scope, so the app also works when
+// served from a subpath (e.g. GitHub Pages /<repo>/), not only at /.
 const STATIC_ASSETS = [
-  '/',
-  '/index.html',
-  '/grades.html',
-  '/batch-attendance.html',
-  '/manifest.json',
-  '/config.js',
-  '/batch-attendance.js',
-  '/index.js',
-  '/grades.js',
-  '/sidebar.js',
-  '/index.css',
-  '/grades.css'
+  './',
+  './index.html',
+  './grades.html',
+  './batch-attendance.html',
+  './feedback.html',
+  './TasksForAll.html',
+  './Quizes.html',
+  './BonusForAll.html',
+  './GradesSpecific.html',
+  './Certificates.html',
+  './Comparison.html',
+  './manifest.json',
+  './config.js',
+  './shared.js',
+  './batch-attendance.js',
+  './index.js',
+  './grades.js',
+  './sidebar.js',
+  './theme.css',
+  './index.css',
+  './grades.css'
 ];
 
 // Install event - cache static assets, resilient to a single failure
@@ -76,7 +87,7 @@ self.addEventListener('fetch', (event) => {
                        (url.pathname.endsWith('.css') ||
                         url.pathname.endsWith('.js') ||
                         url.pathname.endsWith('.html') ||
-                        url.pathname === '/');
+                        url.pathname.endsWith('/'));
 
   if (isLocalAsset) {
     event.respondWith(
@@ -90,14 +101,14 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         })
-        .catch(() => caches.match(event.request))
+        .catch(() => caches.match(event.request, { ignoreSearch: true }).then(r => r || caches.match(new URL('./index.html', self.registration.scope).href)))
     );
     return;
   }
 
   // For static assets: cache first, then network
   event.respondWith(
-    caches.match(event.request)
+    caches.match(event.request, { ignoreSearch: true })
       .then((cachedResponse) => {
         if (cachedResponse) {
           return cachedResponse;
@@ -121,7 +132,7 @@ self.addEventListener('fetch', (event) => {
           .catch(() => {
             // Return offline page for navigation requests
             if (event.request.mode === 'navigate') {
-              return caches.match('/index.html');
+              return caches.match(new URL('./index.html', self.registration.scope).href);
             }
             return new Response('Offline', { status: 503 });
           });
@@ -148,17 +159,16 @@ self.addEventListener('message', (event) => {
   }
 });
 
-// Background sync for offline data
+// Background sync: the offline attendance queue lives in the page's
+// localStorage, which a service worker cannot read, so real replay
+// happens in index.js when the page is open and back online. Here we
+// only wake open clients so they can flush their queue.
 self.addEventListener('sync', (event) => {
   if (event.tag === 'sync-attendance') {
-    event.waitUntil(syncAttendanceData());
+    event.waitUntil(
+      self.clients.matchAll({ type: 'window' }).then((clients) => {
+        clients.forEach((client) => client.postMessage({ type: 'FLUSH_OFFLINE_QUEUE' }));
+      })
+    );
   }
 });
-
-function syncAttendanceData() {
-  // This would sync offline attendance data when back online
-  return new Promise((resolve, reject) => {
-    // Implementation would go here
-    resolve();
-  });
-}

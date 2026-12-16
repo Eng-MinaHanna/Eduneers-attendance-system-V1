@@ -162,6 +162,9 @@
     #toast { position: fixed; bottom: 20px; right: 20px; background: var(--accent-gold); color: #000; padding: 12px 25px; border-radius: 10px; font-weight: 800; display: none; z-index: 10000; animation: slideUp 0.3s ease; }
     @keyframes slideUp { from { transform: translateY(50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
   </style>
+    <meta name="theme-color" content="#0f172a">
+    <link rel="stylesheet" href="theme.css?v=2.0.0">
+    <script src="shared.js?v=2.0.0"></script>
 </head>
 <body>
 
@@ -250,7 +253,7 @@
     </div>
   </div>
 
-  <div id="toast"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
 
   <script>
     // ✅ تم تصحيح الروابط وإبقاء المُعرفات الخاصة بك
@@ -267,6 +270,7 @@
         if(show) {
             l.style.display = 'flex';
             let p = 0;
+            clearInterval(window.ldrItv);
             window.ldrItv = setInterval(() => {
                 p += Math.floor(Math.random() * 12) + 2;
                 if(p > 98) p = 98;
@@ -283,7 +287,7 @@ async function init() {
       if (localStorage.getItem('isLoggedIn') !== 'true') { window.location.href = 'index.html'; return; }
       
       showLoader(true, "جاري استدعاء البيانات وتحليلها من خوادم السحابة...");
-      const auth = `&email=${encodeURIComponent(localStorage.getItem('userEmail'))}&token=${encodeURIComponent(localStorage.getItem('sessionToken'))}`;
+      const auth = `&email=${encodeURIComponent(localStorage.getItem('userEmail') || '')}&token=${encodeURIComponent(localStorage.getItem('sessionToken') || '')}`;
 
       // إعدادات الـ Fetch لحل مشاكل إعادة التوجيه و الـ CORS مع Google Apps Script
       const fetchOptions = {
@@ -293,14 +297,15 @@ async function init() {
       };
 
       try {
+        const grab = (url) => fetch(url, fetchOptions).then(r => r.json()).catch(() => ({ status: 'error', data: [] }));
         const [resAtt, resGrd, resExt] = await Promise.all([
-          fetch(`${ATTEND_API}?action=getComparisonData${auth}`, fetchOptions).then(r => r.json()),
-          fetch(`${GRADES_API}?action=getComparisonData${auth}`, fetchOptions).then(r => r.json()),
-          fetch(`${EXTRA_API}?action=getComparisonData${auth}`, fetchOptions).then(r => r.json())
+          grab(`${ATTEND_API}?action=getComparisonData${auth}`),
+          grab(`${GRADES_API}?action=getComparisonData${auth}`),
+          grab(`${EXTRA_API}?action=getComparisonData${auth}`)
         ]);
 
         if (resAtt.status === "success") {
-          mergeAndRender(resAtt.data, resGrd.data || [], resExt.data || []);
+          mergeAndRender(Array.isArray(resAtt.data) ? resAtt.data : [], Array.isArray(resGrd.data) ? resGrd.data : [], Array.isArray(resExt.data) ? resExt.data : []);
           showToast("تم تحديث البيانات بنجاح 📡");
         } else {
           alert("خطأ في البيانات المسترجعة: " + (resAtt.message || "Unknown error"));
@@ -313,9 +318,9 @@ async function init() {
     }
     function mergeAndRender(att, grd, ext) {
       const map = {};
-      att.forEach(i => map[i.name] = { name: i.name, att: i.attendance || 0, tsk: 0, fbk: 0 });
-      grd.forEach(i => { if(map[i.name]) map[i.name].tsk = i.tasks || 0; });
-      ext.forEach(i => { if(map[i.name]) map[i.name].fbk = i.feedback || 0; });
+      att.forEach(i => { if (i && i.name != null) map[i.name] = { name: String(i.name), att: parseFloat(i.attendance) || 0, tsk: 0, fbk: 0 }; });
+      grd.forEach(i => { if(i && map[i.name]) map[i.name].tsk = parseFloat(i.tasks) || 0; });
+      ext.forEach(i => { if(i && map[i.name]) map[i.name].fbk = parseFloat(i.feedback) || 0; });
 
       groupsData = Object.values(map).sort((a,b) => a.name.localeCompare(b.name));
 
@@ -335,7 +340,7 @@ async function init() {
         
         tbody.insertAdjacentHTML('beforeend', `
           <tr>
-            <td><div class="glow-dot"></div> <span class="fw-bold">${g.name}</span></td>
+            <td><div class="glow-dot"></div> <span class="fw-bold">${escapeHtml(g.name)}</span></td>
             <td>${g.att.toFixed(1)}</td>
             <td>${g.tsk.toFixed(1)}</td>
             <td>${g.fbk.toFixed(1)}</td>
@@ -345,8 +350,8 @@ async function init() {
 
         checklist.insertAdjacentHTML('beforeend', `
           <div class="group-item">
-            <input class="form-check-input" type="checkbox" value="${g.name}" id="ch${index}" ${index < 5 ? 'checked' : ''} onchange="updateChart()">
-            <label class="form-check-label small fw-bold" for="ch${index}">${g.name}</label>
+            <input class="form-check-input" type="checkbox" value="${escapeHtml(g.name)}" id="ch${index}" ${index < 5 ? 'checked' : ''} onchange="updateChart()">
+            <label class="form-check-label small fw-bold" for="ch${index}">${escapeHtml(g.name)}</label>
           </div>
         `);
       });

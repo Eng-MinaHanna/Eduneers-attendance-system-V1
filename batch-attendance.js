@@ -64,13 +64,13 @@ if (typeof getAttendanceApiForGroup === 'undefined') {
 
 if (typeof getAuthParams === 'undefined') {
     window.getAuthParams = function () {
-        return '&email=' + encodeURIComponent(localStorage.getItem('userEmail')) + '&token=' + encodeURIComponent(localStorage.getItem('sessionToken')) + '&group=' + encodeURIComponent(localStorage.getItem('userGroup'));
+        return '&email=' + encodeURIComponent(localStorage.getItem('userEmail') || '') + '&token=' + encodeURIComponent(localStorage.getItem('sessionToken') || '') + '&group=' + encodeURIComponent(localStorage.getItem('userGroup') || '');
     };
 }
 
 if (typeof getAuthParamsForGroup === 'undefined') {
     window.getAuthParamsForGroup = function (groupName) {
-        return '&email=' + encodeURIComponent(localStorage.getItem('userEmail')) + '&token=' + encodeURIComponent(localStorage.getItem('sessionToken')) + '&group=' + encodeURIComponent(groupName);
+        return '&email=' + encodeURIComponent(localStorage.getItem('userEmail') || '') + '&token=' + encodeURIComponent(localStorage.getItem('sessionToken') || '') + '&group=' + encodeURIComponent(groupName);
     };
 }
 
@@ -193,7 +193,7 @@ window.exportBatchResultsCsv = function () {
 window.processBatchAttendance = async function () {
     var lecEl = document.getElementById('batchAttLec');
     var lec = lecEl ? lecEl.value.trim() : '';
-    if (!lec) return batchToast('❌ أدخل رقم المحاضرة', 'error');
+    if (!lec || !/^\d+$/.test(lec) || +lec < 1 || +lec > 20) return batchToast('❌ أدخل رقم محاضرة صحيح (1-20)', 'error');
     var fileInput = document.getElementById('batchAttFileInput');
     var sheetUrl = document.getElementById('batchAttSheetUrl').value.trim();
     var manualCodes = document.getElementById('batchAttManualCodes').value.trim();
@@ -265,19 +265,27 @@ window.processBatchAttendance = async function () {
                 var scanTime = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
                 // 1. Central Attendance API
                 var attRes = await fetch(centralAttApi + '?action=scan&qrCode=' + encodeURIComponent(code) + '&lectureNum=' + encodeURIComponent(lec) + '&group=' + encodeURIComponent(groupName) + '&time=' + encodeURIComponent(scanTime) + auth).then(function (r) { return r.json(); }).catch(function() { return { status: 'error' }; });
+                if (!attRes || (attRes.status !== 'success' && attRes.status !== 'already')) {
+                    results.fail++;
+                    var failNote = (attRes && attRes.message) ? attRes.message : 'فشل تسجيل الحضور في السيرفر';
+                    logLines.push('❌ [' + groupName + '] ' + code + ' - ' + failNote);
+                    batchRows.push({ code: code, status: 'fail', note: failNote });
+                    continue;
+                }
 
                 // 2. Diploma Sheet (GRADES_API) — scan for attendance
-                await fetch(centralGradesApi + '?action=scan&qrCode=' + encodeURIComponent(code) + '&lectureNum=' + encodeURIComponent(lec) + '&weight=15&group=' + encodeURIComponent(groupName) + auth).then(function (r) { return r.json(); }).catch(function() {});
+                var grdRes = await fetch(centralGradesApi + '?action=scan&qrCode=' + encodeURIComponent(code) + '&lectureNum=' + encodeURIComponent(lec) + '&weight=15&group=' + encodeURIComponent(groupName) + auth).then(function (r) { return r.json(); }).catch(function() { return { status: 'error' }; });
+                var gradesScanOk = grdRes && (grdRes.status === 'success' || grdRes.status === 'already');
 
                 // 3. Central Extra API for Attitude (Behavior 5 pts)
                 var existingF = localStorage.getItem('fb_' + code + '_' + lec) ? 5 : 0;
                 if (addBehavior) {
-                    await fetch(centralGradesApi + '?action=saveExtra&qrCode=' + encodeURIComponent(code) + '&lectureNum=' + encodeURIComponent(lec) + '&feedback=' + (existingF ? 1 : 0) + '&attitude=5&bonus=0&group=' + encodeURIComponent(groupName) + auth).catch(function() {});
+                    await fetch(centralGradesApi + '?action=saveExtra&qrCode=' + encodeURIComponent(code) + '&lectureNum=' + encodeURIComponent(lec) + '&feedback=' + (existingF ? 1 : 0) + '&attitude=5&group=' + encodeURIComponent(groupName) + auth).catch(function() {});
                     localStorage.setItem('att_' + code + '_' + lec, '1');
                 }
 
                 // 4. Sync to Personal Sheet
-                var linksMap = JSON.parse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}');
+                var linksMap = window.safeJsonParse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}', {});
                 var personalApi = linksMap[code] || localStorage.getItem('PERSONAL_API') || '';
                 var personalSynced = !!personalApi;
                 if (personalApi) {
@@ -289,20 +297,24 @@ window.processBatchAttendance = async function () {
                         // Sync Attitude (5 or 10 if FB exists)
                         var combinedAtt = 5 + (existingF ? 5 : 0);
                         // Delay the attitude request by 2 seconds to avoid concurrent write locks on the same Google Sheet
-                        setTimeout(function() {
-                            fetch(personalApi + '?action=update&qrCode=' + encodeURIComponent(code) + '&taskName=' + encodeURIComponent(taskName) + '&category=' + encodeURIComponent('attitude .10') + '&val=' + combinedAtt, {mode: 'no-cors'}).catch(function() {});
-                        }, 2000);
+                        (function (api, c, t, v) {
+                            setTimeout(function() {
+                                fetch(api + '?action=update&qrCode=' + encodeURIComponent(c) + '&taskName=' + encodeURIComponent(t) + '&category=' + encodeURIComponent('attitude .10') + '&val=' + v, {mode: 'no-cors'}).catch(function() {});
+                            }, 2000);
+                        })(personalApi, code, taskName, combinedAtt);
                     }
                 } else {
                     logLines.push('⚠️ [' + groupName + '] ' + code + ' - لم يتم مزامنة الشيت الفردي (رابط غير موجود)');
                 }
 
                 results.success++;
-                logLines.push('✅ [' + groupName + '] ' + code + ' - تم رصد الحضور' + (addBehavior ? ' والسلوك' : ''));
+                var warnNote = !gradesScanOk ? 'تم الحضور مركزياً، لكن فشل رصد درجة الحضور في شيت الدرجات'
+                    : (!personalSynced ? 'لم يتم مزامنة الشيت الفردي (رابط غير موجود)' : '');
+                logLines.push((warnNote ? '⚠️' : '✅') + ' [' + groupName + '] ' + code + ' - ' + (warnNote || ('تم رصد الحضور' + (addBehavior ? ' والسلوك' : ''))));
                 batchRows.push({
                     code: code,
-                    status: personalSynced ? 'success' : 'warning',
-                    note: personalSynced ? ('تم رصد الحضور' + (addBehavior ? ' والسلوك' : '')) : 'لم يتم مزامنة الشيت الفردي (رابط غير موجود)'
+                    status: warnNote ? 'warning' : 'success',
+                    note: warnNote || ('تم رصد الحضور' + (addBehavior ? ' والسلوك' : ''))
                 });
             } catch (e) {
                 results.fail++;

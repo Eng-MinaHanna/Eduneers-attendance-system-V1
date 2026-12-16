@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html dir="rtl">
+<html dir="rtl" lang="ar">
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title> Certificates System | Eduneers </title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
@@ -340,6 +340,9 @@
     /* 🛸 Circuit BG Animation */
     @keyframes slideUp { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: translateY(0); } }
   </style>
+    <meta name="theme-color" content="#0f172a">
+    <link rel="stylesheet" href="theme.css?v=2.0.0">
+    <script src="shared.js?v=2.0.0"></script>
 </head>
 
 <body class="dark-mode">
@@ -408,10 +411,10 @@
           <button class="snap-btn" onclick="snapToCenter()">⬛ توسيط أفقي</button>
         </div>
         <div class="controls-grid">
-          <div class="control-item"><label>حجم الخط</label><input type="number" id="fontSize" value="50" oninput="updatePreview()"></div>
-          <div class="control-item"><label>لون الخط</label><input type="color" id="textColor" value="#000000" oninput="updatePreview()"></div>
-          <div class="control-item"><label>نوع الخط</label><select id="fontFamily" onchange="updatePreview()"><option value="Cairo">Cairo</option><option value="Arial">Arial</option><option value="Traditional Arabic">Arabic</option></select></div>
-          <div class="control-item"><label>نمط الخط</label><select id="fontWeight" onchange="updatePreview()"><option value="normal">عادي</option><option value="bold" selected>Bold</option></select></div>
+          <div class="control-item"><label for="fontSize">حجم الخط</label><input type="number" id="fontSize" value="50" oninput="updatePreview()"></div>
+          <div class="control-item"><label for="textColor">لون الخط</label><input type="color" id="textColor" value="#000000" oninput="updatePreview()"></div>
+          <div class="control-item"><label for="fontFamily">نوع الخط</label><select id="fontFamily" onchange="updatePreview()"><option value="Cairo">Cairo</option><option value="Arial">Arial</option><option value="Traditional Arabic">Arabic</option></select></div>
+          <div class="control-item"><label for="fontWeight">نمط الخط</label><select id="fontWeight" onchange="updatePreview()"><option value="normal">عادي</option><option value="bold" selected>Bold</option></select></div>
         </div>
       </section>
 
@@ -444,6 +447,7 @@
     const canvas = document.getElementById('certCanvas'), ctx = canvas.getContext('2d');
 
     window.onload = () => {
+      if (localStorage.getItem('isLoggedIn') !== 'true') { window.location.href = 'index.html'; return; }
       if (localStorage.getItem('theme') === 'light') { document.body.classList.remove('dark-mode'); document.getElementById('themeBtn').innerText = '☀️'; }
     };
 
@@ -613,11 +617,14 @@
       students = lines.map(l => {
         // Support tab (Google Sheets paste) or comma separated
         const p = l.split(/\t|,/);
-        // Expected order from sheet: Code, Name, DriveLink
+        // Expected order from sheet: Code, Name, DriveLink[, Email]
+        // (Email may also be the 3rd column if there is no Drive link.)
         const code = (p[0] || '').trim();
         const name = (p[1] || '').trim();
-        const driveLink = (p[2] || '').trim();
-        return { code, name, driveLink };
+        let driveLink = (p[2] || '').trim();
+        let email = (p[3] || '').trim();
+        if (!email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(driveLink)) { email = driveLink; driveLink = ''; }
+        return { code, name, driveLink, email, contact: email };
       }).filter(s => s.name); // must have a name
       document.getElementById('parsedCount').innerText = `عدد المتدربين: ${students.length}`;
       renderList();
@@ -627,8 +634,8 @@
       document.getElementById('studentListContainer').innerHTML = students.map((s, i) => `
         <div class="student-item">
           <div style="flex:1; overflow:hidden;">
-            <b>${s.name}</b>
-            <br><span style="font-size:11px; color:var(--electric-blue); font-family:monospace;">${s.code || '—'}</span>
+            <b>${escapeHtml(s.name)}</b>
+            <br><span style="font-size:11px; color:var(--electric-blue); font-family:monospace;">${escapeHtml(s.code || '—')}</span>
             ${s.driveLink ? `<br><span style="font-size:10px; color:var(--text-muted);">☁️ Drive مرتبط</span>` : ''}
           </div>
           <button class="snap-btn" onclick="uploadIndividualToDrive(${i})" title="رفع للدرايف" ${!s.driveLink ? 'disabled' : ''}>☁️</button>
@@ -658,8 +665,8 @@
         generatedCerts.push({ ...s, dataUrl: url, filename });
         grid.innerHTML += `
           <div style="text-align:center">
-            <img src="${url}" style="width:100%; border-radius:10px;">
-            <small style="font-family:monospace; color:var(--electric-blue);">${s.code || s.name}</small>
+            <img src="${url}" alt="شهادة ${escapeHtml(s.name)}" style="width:100%; border-radius:10px;">
+            <small style="font-family:monospace; color:var(--electric-blue);">${escapeHtml(s.code || s.name)}</small>
           </div>`;
       }
     }
@@ -668,7 +675,13 @@
       if (generatedCerts.length === 0) return alert("أنشئ الشهادات أولاً");
       const zip = new JSZip();
       // Use code as filename
-      generatedCerts.forEach(c => zip.file(c.filename || `${c.name}.jpg`, certToBlob(c.dataUrl)));
+      const usedNames = {};
+      generatedCerts.forEach(c => {
+        let fn = c.filename || `${c.name}.jpg`;
+        if (usedNames[fn]) { const n = ++usedNames[fn]; fn = fn.replace(/\.jpg$/i, '') + '-' + n + '.jpg'; }
+        else usedNames[fn] = 1;
+        zip.file(fn, certToBlob(c.dataUrl));
+      });
       zip.generateAsync({type:"blob"}).then(b => saveAs(b, "Certificates_Eduneers.zip"));
     }
     function certToBlob(url) { const b = atob(url.split(',')[1]), a = new Uint8Array(b.length); for(let i=0; i<b.length; i++) a[i]=b.charCodeAt(i); return new Blob([a], {type:'image/jpeg'}); }
@@ -676,7 +689,7 @@
     function getAuth() {
       const email = localStorage.getItem('userEmail');
       const token = localStorage.getItem('sessionToken');
-      return `&email=${encodeURIComponent(email)}&token=${encodeURIComponent(token)}`;
+      return `&email=${encodeURIComponent(email || '')}&token=${encodeURIComponent(token || '')}`;
     }
 
     // ═══════════════════════════════════════════
@@ -688,7 +701,13 @@
     }
 
     async function uploadIndividualToDrive(index, isBulk = false) {
-      const cert = generatedCerts[index];
+      // The student list and generatedCerts can diverge after re-pasting;
+      // for a single upload resolve the cert by student identity, not index.
+      let cert = generatedCerts[index];
+      if (!isBulk && students[index]) {
+        const st = students[index];
+        cert = generatedCerts.find(c => (st.code && c.code === st.code) || c.name === st.name);
+      }
       if (!cert) { if(!isBulk) alert("أنشئ الشهادات أولاً"); return false; }
       if (!cert.driveLink) { if(!isBulk) alert("لا يوجد رابط درايف لهذا المتدرب"); return false; }
 
@@ -747,8 +766,8 @@
       list.innerHTML = generatedCerts.map((c, i) => `
         <div class="monitor-row">
           <div>
-            <span style="font-weight:700;">${c.name}</span>
-            <span style="font-size:11px; font-family:monospace; color:var(--electric-blue); margin-right:8px;">${c.code || ''}</span>
+            <span style="font-weight:700;">${escapeHtml(c.name)}</span>
+            <span style="font-size:11px; font-family:monospace; color:var(--electric-blue); margin-right:8px;">${escapeHtml(c.code || '')}</span>
           </div>
           <span class="status-badge status-pending" id="status-${i}">في الانتظار</span>
         </div>
@@ -776,7 +795,7 @@
     async function sendIndividual(index, isBulk = false) {
       const cert = generatedCerts[index];
       const contact = cert?.contact || cert?.email || '';
-      if (!cert || !contact) { if(!isBulk) alert("لا يوجد بريد إلكتروني"); return false; }
+      if (!cert || !contact) { if(isBulk) updateStatusRow(`status-${index}`, 'error', 'لا يوجد إيميل'); else alert("لا يوجد بريد إلكتروني — أضف عمود الإيميل رابعاً في البيانات"); return false; }
 
       const rowId = `status-${index}`;
       if (isBulk) updateStatusRow(rowId, 'sending', 'جاري الإرسال...');
@@ -809,7 +828,7 @@
       const list = document.getElementById('monitorList');
       list.innerHTML = generatedCerts.map((c, i) => `
         <div class="monitor-row">
-          <span style="font-weight:700;">${c.name}</span>
+          <span style="font-weight:700;">${escapeHtml(c.name)}</span>
           <span class="status-badge status-pending" id="status-${i}">في الانتظار</span>
         </div>
       `).join('');
@@ -823,7 +842,7 @@
         document.getElementById('monitorCount').innerText = `تم إرسال: ${i+1} / ${generatedCerts.length}`;
         await new Promise(r => setTimeout(r, 500));
       }
-      document.getElementById('monitorTitle').innerText = 'اكتملت العملية!';
+      document.getElementById('monitorTitle').innerText = `اكتمل الإرسال! (${success}/${generatedCerts.length} ناجح)`;
       document.getElementById('monitorIcon').innerText = '✅';
       document.getElementById('monitorActions').style.display = 'block';
     }

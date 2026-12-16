@@ -1,13 +1,16 @@
 <!DOCTYPE html>
-<html dir="rtl">
+<html dir="rtl" lang="ar">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Eduneers | Bonus</title>
-    <link rel="stylesheet" href="grades.css?v=1.0.5">
+    <link rel="stylesheet" href="grades.css?v=2.0.0">
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <script src="https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js"></script>
-    <script src="sidebar.js"></script>
+    <script src="sidebar.js?v=2.0.0"></script>
+    <meta name="theme-color" content="#0f172a">
+    <link rel="stylesheet" href="theme.css?v=2.0.0">
+    <script src="shared.js?v=2.0.0"></script>
+    <script src="config.js"></script>
 </head>
 <body class="dark-mode">
     <div id="particles-js" style="position:fixed; top:0; left:0; width:100%; height:100%; z-index:-2; pointer-events:none;"></div>
@@ -31,8 +34,8 @@
             <div class="nav-actions">
                 <span id="groupBadge" class="nav-badge group-badge" style="font-size: 11px; font-weight: 800; background: rgba(0, 210, 255, 0.1); color: var(--electric-blue); padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(0, 210, 255, 0.3); display: none; white-space: nowrap; flex-shrink: 0;"></span>
                 <span id="roleBadge" class="nav-badge role-badge" style="font-size: 11px; font-weight: 800; background: rgba(245, 176, 65, 0.1); color: var(--accent); padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(245, 176, 65, 0.3); display: none; white-space: nowrap; flex-shrink: 0;"></span>
-                <button class="nav-btn" onclick="toggleDarkMode()">🌓</button>
-                <button class="nav-btn" onclick="toggleSidebar()">☰</button>
+                <button class="nav-btn" aria-label="تبديل الوضع الليلي" onclick="toggleDarkMode()">🌓</button>
+                <button class="nav-btn" aria-label="فتح القائمة" onclick="toggleSidebar()">☰</button>
             </div>
         </div>
     </div>
@@ -41,7 +44,7 @@
     <div class="sidebar" id="sidebar"></div>
 
     <div class="container">
-        <div id="toast"></div>
+        <div id="toast" role="status" aria-live="polite"></div>
 
         <div id="view-bonusImport" class="view-section active" style="display:block !important;">
             <div style="max-width: 600px; margin: auto;">
@@ -50,17 +53,17 @@
 
                 <div style="background: var(--card-bg); border-radius: 16px; padding: 20px; margin-bottom: 20px; border: 1px solid rgba(128,128,128,0.15);">
                     <div style="margin-bottom: 15px;">
-                        <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;">رقم المحاضرة (Lecture):</label>
+                        <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;" for="bonusImportLec">رقم المحاضرة (Lecture):</label>
                         <input type="number" id="bonusImportLec" value="1" min="1" max="50" style="font-size:14px; width:100%; padding:12px; border:1px solid rgba(0,210,255,0.2); background:var(--card-bg); color:var(--text-main); border-radius:10px; box-sizing:border-box; text-align:center;">
                     </div>
 
                     <div style="border-top: 1px solid rgba(128,128,128,0.1); padding-top: 15px; margin-bottom: 15px;">
-                        <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;">👤 أكواد الطلاب (كود واحد في كل سطر):</label>
+                        <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;" for="bonusCodes">👤 أكواد الطلاب (كود واحد في كل سطر):</label>
                         <textarea id="bonusCodes" placeholder="K1EDUR9&#10;K2EDUR9&#10;K3EDUR9" style="font-size:12px; width:100%; padding:12px; border:1px solid rgba(128,128,128,0.15); background:var(--card-bg); color:var(--text-main); border-radius:10px; box-sizing:border-box; min-height:120px; resize:vertical; font-family:monospace; direction:ltr; text-align:left;"></textarea>
                     </div>
 
                     <div style="border-top: 1px solid rgba(128,128,128,0.1); padding-top: 15px; margin-bottom: 15px;">
-                        <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;">🎁 قيمة البونص <span style="color:var(--electric-blue); font-size:11px;">(قيمة واحدة للجميع، أو قيم فردية — واحد في كل سطر بنفس ترتيب الأكواد):</span></label>
+                        <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;" for="bonusValues">🎁 قيمة البونص <span style="color:var(--electric-blue); font-size:11px;">(قيمة واحدة للجميع، أو قيم فردية — واحد في كل سطر بنفس ترتيب الأكواد):</span></label>
                         <textarea id="bonusValues" placeholder="3&#10; (قيمة واحدة للجميع) أو:&#10;3&#10;5&#10;2" style="font-size:12px; width:100%; padding:12px; border:1px solid rgba(128,128,128,0.15); background:var(--card-bg); color:var(--text-main); border-radius:10px; box-sizing:border-box; min-height:80px; resize:vertical; font-family:monospace; direction:ltr; text-align:left;"></textarea>
                     </div>
 
@@ -86,7 +89,7 @@
     </div>
 
     <script>
-        let GRADES_API = "https://script.google.com/macros/s/AKfycbyATAge8KOnxJorTSRBKhp01ZNC292S0ScLyUGqyAO8WIJaDbNJi_8htuQhoRNooHrI/exec";
+        let GRADES_API = (window.EDUNEERS_CONFIG && window.EDUNEERS_CONFIG.GRADES_API_URL) || "https://script.google.com/macros/s/AKfycbyATAge8KOnxJorTSRBKhp01ZNC292S0ScLyUGqyAO8WIJaDbNJi_8htuQhoRNooHrI/exec";
 
         function gotoView(page, view) {
             localStorage.setItem('savedView', view);
@@ -99,11 +102,11 @@
         }
 
         function getAuthParamsForGroup(groupName) {
-            return '&email=' + encodeURIComponent(localStorage.getItem('userEmail')) + '&token=' + encodeURIComponent(localStorage.getItem('sessionToken')) + '&group=' + encodeURIComponent(groupName);
+            return '&email=' + encodeURIComponent(localStorage.getItem('userEmail') || '') + '&token=' + encodeURIComponent(localStorage.getItem('sessionToken') || '') + '&group=' + encodeURIComponent(groupName);
         }
 
         function getPersonalApi(studentCode) {
-            var linksMap = JSON.parse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}');
+            var linksMap = window.safeJsonParse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}', {});
             var normalized = studentCode.includes('EDUR9') ? studentCode : studentCode + 'EDUR9';
             return linksMap[studentCode] || linksMap[normalized] || localStorage.getItem('PERSONAL_API') || '';
         }
@@ -150,8 +153,8 @@
         }
 
         function toggleSidebar() {
-            document.getElementById('sidebar').classList.toggle('open');
-            document.getElementById('overlay').classList.toggle('show');
+            var _sb = document.getElementById('sidebar'); var _ov = document.getElementById('overlay');
+            if (_sb) _sb.classList.toggle('open'); if (_ov) _ov.classList.toggle('show');
         }
 
         function logout() {
@@ -260,12 +263,12 @@
                     }
 
                     try {
-                        var res = await fetch(centralApi + '?action=saveExtra&qrCode=' + encodeURIComponent(code) + '&lectureNum=' + lec + '&bonus=' + bonus + auth).then(function (r) { return r.json(); });
+                        var res = await fetch(centralApi + '?action=saveExtra&qrCode=' + encodeURIComponent(code) + '&lectureNum=' + encodeURIComponent(lec) + '&bonus=' + encodeURIComponent(bonus) + auth).then(function (r) { return r.json(); });
                         if (res.status === 'success') {
                             // Sync to personal sheet
                             var personalApi = getPersonalApi(code);
                             if (personalApi) {
-                                await fetch(personalApi + '?action=update&qrCode=' + encodeURIComponent(code) + '&taskName=' + encodeURIComponent('TASK ' + lec) + '&category=' + encodeURIComponent('bonus') + '&val=' + bonus).then(function (r) { return r.json(); }).catch(function () {});
+                                await fetch(personalApi + '?action=update&qrCode=' + encodeURIComponent(code) + '&taskName=' + encodeURIComponent('TASK ' + lec) + '&category=' + encodeURIComponent('bonus') + '&val=' + encodeURIComponent(bonus)).then(function (r) { return r.json(); }).catch(function () {});
                             }
                             results.success++;
                             logLines.push('✅ [' + groupName + '] ' + code + ' بونص +' + bonus + ' - تم');
@@ -323,7 +326,7 @@
 
             var name = localStorage.getItem('userName') || 'مهندس';
             document.getElementById('welcomeName').innerText = '| ' + name;
-            document.getElementById('sideRole').innerText = rawRole;
+            var _sr = document.getElementById('sideRole'); if (_sr) _sr.innerText = rawRole;
 
             var rBadge = document.getElementById('roleBadge');
             if (rBadge) {

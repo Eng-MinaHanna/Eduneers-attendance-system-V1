@@ -29,6 +29,8 @@ follow-up for engineering training groups.
 | `batch-attendance.html` / `batch-attendance.js` | Standalone batch attendance page (same logic as the batch view in `index.html`) |
 | `config.js` | **All backend URLs in one place** — see below |
 | `sidebar.js` | Shared sidebar navigation |
+| `theme.css` | Shared modern theme (design tokens, controls, cards, tables, sidebar) loaded by every page |
+| `shared.js` | Shared helpers: `escapeHtml`, `escapeJsString`, `safeJsonParse`, `fetchJson` |
 | `sw.js` | Service worker (PWA, local files only) |
 | `manifest.json` | PWA manifest (relative paths, works under a subpath) |
 
@@ -44,7 +46,7 @@ Then open http://localhost:8000/index.html
 Use plain HTTP, not `file://` — the camera/QR scanner and the service
 worker need `http://` or `https://`. No build step and no dependencies to
 install; the pages load Chart.js, html5-qrcode, Google Sign-In and
-particles.js from CDNs at runtime.
+from CDNs at runtime.
 
 ## Changing the backend URLs
 
@@ -64,5 +66,9 @@ URLs if `config.js` fails to load. Do not edit the URLs in the other files.
 - Attendance data is cached in the browser only for the offline queue
   (`localStorage`). The service worker never caches
   `script.google.com` responses, so attendance is always fetched live.
-- The background-sync handler in `sw.js` is still a stub; offline records
-  are synced by the app's own `syncOfflineData()` flow in `index.js`.
+- The offline queue lives in `localStorage`, which a service worker cannot
+  read, so background sync only wakes open pages; records are replayed by
+  `syncOfflineData()` in `index.js` when the app is open and back online.
+- `Certificates.html` and `Comparison.html` use their own Apps Script
+  deployments (not `config.js`) — verify before changing them. Certificates
+  input columns: Code, Name, DriveLink, Email (email optional, 4th column).

@@ -53,12 +53,12 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
         }
 
         function getAuthParamsForGroup(groupName) {
-            return `&email=${encodeURIComponent(localStorage.getItem('userEmail'))}&token=${encodeURIComponent(localStorage.getItem('sessionToken'))}&group=${encodeURIComponent(groupName)}`;
+            return `&email=${encodeURIComponent(localStorage.getItem('userEmail') || '')}&token=${encodeURIComponent(localStorage.getItem('sessionToken') || '')}&group=${encodeURIComponent(groupName)}`;
         }
 
         // 🔗 دالة جلب رابط الطالب الفردي
         function getPersonalApi(studentCode) {
-            let linksMap = JSON.parse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}');
+            let linksMap = {}; try { linksMap = JSON.parse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}'); } catch (e) { linksMap = {}; }
             // Try the exact key, then with EDUR9 suffix/prefix
             let normalized = studentCode.includes('EDUR9') ? studentCode : studentCode + 'EDUR9';
             return linksMap[studentCode] || linksMap[normalized] || localStorage.getItem('PERSONAL_API') || "";
@@ -155,7 +155,7 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
                 const name = localStorage.getItem('userName') || "مهندس";
 
                 document.getElementById('welcomeName').innerText = `| ${name}`;
-                document.getElementById('sideRole').innerText = rawRole;
+                const _sr = document.getElementById('sideRole'); if (_sr) _sr.innerText = rawRole;
 
                 const rBadge = document.getElementById('roleBadge');
                 if (rBadge) {
@@ -247,7 +247,6 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
                 ]);
                 _prefetchCache = { tasks: rTasks, quizzes: rQuizzes, attendance: rAttend, extras: rExtra, params: `fl=${fl}&tl=${tl}` };
                 _prefetchDone = true;
-                console.log("✅ Background prefetch complete");
             } catch (e) {
                 console.log("Prefetch skipped:", e);
             }
@@ -328,18 +327,6 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
                 });
         }
 
-        function resetGroupApi() {
-            const currentGroup = localStorage.getItem('userGroup') || "Group A";
-            showToast("⏳ جاري الحذف من الـ Database...", "info");
-            fetch(`${CENTRAL_LINKS_API}?action=removeGroup&group=${encodeURIComponent(currentGroup)}`)
-                .then(r => r.json())
-                .then(res => {
-                    localStorage.removeItem(`GROUP_API_${currentGroup}`);
-                    document.getElementById('groupApiInput').value = "";
-                    showToast(`🔄 تم إرجاع ${currentGroup} للرابط الافتراضي`, "success");
-                }).catch(e => showToast("❌ خطأ في الاتصال بالشبكة", "error"));
-        }
-
         function savePersonalApi() {
             const url = document.getElementById('personalApiInput').value.trim();
             let code = document.getElementById('targetStudentCode').value.trim().toUpperCase();
@@ -362,7 +349,7 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
                         // Save to localStorage anyway even if server fails
                         console.warn("Server save failed, saving locally:", res);
                     }
-                    let linksMap = JSON.parse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}');
+                    let linksMap = {}; try { linksMap = JSON.parse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}'); } catch (e) { linksMap = {}; }
                     linksMap[code] = url;
                     localStorage.setItem('PERSONAL_LINKS_MAP', JSON.stringify(linksMap));
 
@@ -373,7 +360,7 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
                 }).catch(e => {
                     // Network error — save locally anyway
                     console.warn("Network error saving link, saving locally:", e);
-                    let linksMap = JSON.parse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}');
+                    let linksMap = {}; try { linksMap = JSON.parse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}'); } catch (e) { linksMap = {}; }
                     linksMap[code] = url;
                     localStorage.setItem('PERSONAL_LINKS_MAP', JSON.stringify(linksMap));
                     showToast(`✅ تم حفظ رابط ${code} محلياً (السيرفر غير متاح)`, "success");
@@ -387,7 +374,7 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
             const tableBody = document.getElementById('mappedLinksMonitorTable');
             if (!tableBody) return;
             
-            let linksMap = JSON.parse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}');
+            let linksMap = {}; try { linksMap = JSON.parse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}'); } catch (e) { linksMap = {}; }
             const currentGroup = localStorage.getItem('userGroup') || "Group A";
             const groupLetter = currentGroup.replace("Group ", "").trim();
 
@@ -398,7 +385,7 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
             let groupKeys = Object.keys(linksMap).filter(code => code.startsWith(groupLetter));
             
             // Apply custom links order if exists
-            let customOrder = JSON.parse(localStorage.getItem('PERSONAL_LINKS_ORDER_' + currentGroup) || '[]');
+            let customOrder = []; try { customOrder = JSON.parse(localStorage.getItem('PERSONAL_LINKS_ORDER_' + currentGroup) || '[]'); } catch (e) { customOrder = []; }
             if (customOrder.length > 0) {
                 let filteredOrder = customOrder.filter(k => groupKeys.includes(k));
                 groupKeys.forEach(k => {
@@ -428,31 +415,31 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
                 const name = nameMap[fullId] || nameMap[code] || '—';
                 const shortUrl = url.length > 45 ? url.substring(0, 45) + '...' : url;
                 html += `
-                    <tr class="link-row" draggable="true" data-code="${code}"
-                        ondragstart="onLinkRowDragStart(event, '${code}')"
+                    <tr class="link-row" draggable="true" data-code="${escapeHtml(code)}"
+                        ondragstart="onLinkRowDragStart(event, '${escapeJsString(code)}')"
                         ondragover="onLinkRowDragOver(event)"
-                        ondrop="onLinkRowDrop(event, '${code}')"
+                        ondrop="onLinkRowDrop(event, '${escapeJsString(code)}')"
                         ondragend="onLinkRowDragEnd(event)"
                         style="border-bottom:1px solid rgba(255,255,255,0.05); transition: background 0.2s; cursor:grab;">
                         <td style="padding:10px; text-align:center; color:var(--text-muted); font-size:11px; font-weight:bold;">${idx + 1}</td>
-                        <td style="padding:10px; font-weight:900; color:var(--electric-blue); font-family:monospace; font-size:13px; letter-spacing:0.5px;">${code}</td>
-                        <td style="padding:10px; font-weight:600; font-size:12px; color:#fff;">${name}</td>
-                        <td style="padding:10px; font-family:monospace; font-size:10px; color:var(--text-muted); direction:ltr; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:250px;" title="${url}">${shortUrl}</td>
+                        <td style="padding:10px; font-weight:900; color:var(--electric-blue); font-family:monospace; font-size:13px; letter-spacing:0.5px;">${escapeHtml(code)}</td>
+                        <td style="padding:10px; font-weight:600; font-size:12px; color:#fff;">${escapeHtml(name)}</td>
+                        <td style="padding:10px; font-family:monospace; font-size:10px; color:var(--text-muted); direction:ltr; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:250px;" title="${escapeHtml(url)}">${escapeHtml(shortUrl)}</td>
                         <td style="padding:10px; text-align:center;">
                             <div style="display:flex; justify-content:center; gap:4px; align-items:center;">
-                                <button onclick="moveLinkUp('${code}')" style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:var(--electric-blue); cursor:pointer; font-size:10px; padding:4px 6px; border-radius:4px; transition: all 0.2s;" title="排序 لأعلى">▲</button>
-                                <button onclick="moveLinkDown('${code}')" style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:var(--electric-blue); cursor:pointer; font-size:10px; padding:4px 6px; border-radius:4px; transition: all 0.2s;" title="排序 لأسفل">▼</button>
+                                <button onclick="moveLinkUp('${escapeJsString(code)}')" style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:var(--electric-blue); cursor:pointer; font-size:10px; padding:4px 6px; border-radius:4px; transition: all 0.2s;" title="排序 لأعلى">▲</button>
+                                <button onclick="moveLinkDown('${escapeJsString(code)}')" style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:var(--electric-blue); cursor:pointer; font-size:10px; padding:4px 6px; border-radius:4px; transition: all 0.2s;" title="排序 لأسفل">▼</button>
                                 <div style="width:1px; height:14px; background:rgba(255,255,255,0.12); margin:0 2px;"></div>
-                                <button onclick="editPersonalLink('${code}', '${url.replace(/'/g, "\\'")}')" style="background:none; border:none; color:var(--accent); cursor:pointer; font-size:13px; padding:2px 4px; border-radius:4px; transition:all 0.2s;" title="تعديل">✏️</button>
-                                <button onclick="copyToClipboard('${url.replace(/'/g, "\\'")}')" style="background:none; border:none; color:var(--electric-blue); cursor:pointer; font-size:13px; padding:2px 4px; border-radius:4px; transition:all 0.2s;" title="نسخ الرابط">📋</button>
-                                <button onclick="confirmRemoveLink('${code}')" style="background:none; border:none; color:#ef4444; cursor:pointer; font-size:13px; padding:2px 4px; border-radius:4px; transition:all 0.2s;" title="حذف">🗑️</button>
+                                <button onclick="editPersonalLink('${escapeJsString(code)}', '${escapeJsString(url)}')" style="background:none; border:none; color:var(--accent); cursor:pointer; font-size:13px; padding:2px 4px; border-radius:4px; transition:all 0.2s;" title="تعديل">✏️</button>
+                                <button onclick="copyToClipboard('${escapeJsString(url)}')" style="background:none; border:none; color:var(--electric-blue); cursor:pointer; font-size:13px; padding:2px 4px; border-radius:4px; transition:all 0.2s;" title="نسخ الرابط">📋</button>
+                                <button onclick="confirmRemoveLink('${escapeJsString(code)}')" style="background:none; border:none; color:#ef4444; cursor:pointer; font-size:13px; padding:2px 4px; border-radius:4px; transition:all 0.2s;" title="حذف">🗑️</button>
                             </div>
                         </td>
                     </tr>
                 `;
             });
 
-            tableBody.innerHTML = html || `<tr><td colspan="5" style="text-align:center; padding:30px; opacity:0.5; color:var(--text-muted);">لا يوجد روابط مسجلة حالياً لـ ${currentGroup}...</td></tr>`;
+            tableBody.innerHTML = html || `<tr><td colspan="5" style="text-align:center; padding:30px; opacity:0.5; color:var(--text-muted);">لا يوجد روابط مسجلة حالياً لـ ${escapeHtml(currentGroup)}...</td></tr>`;
         }
 
         // Drag-and-Drop handlers for link rows
@@ -478,8 +465,8 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
             if (!_draggedLinkCode || _draggedLinkCode === targetCode) return;
 
             const currentGroup = localStorage.getItem('userGroup') || "Group A";
-            let customOrder = JSON.parse(localStorage.getItem('PERSONAL_LINKS_ORDER_' + currentGroup) || '[]');
-            let linksMap = JSON.parse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}');
+            let customOrder = []; try { customOrder = JSON.parse(localStorage.getItem('PERSONAL_LINKS_ORDER_' + currentGroup) || '[]'); } catch (e) { customOrder = []; }
+            let linksMap = {}; try { linksMap = JSON.parse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}'); } catch (e) { linksMap = {}; }
             const groupLetter = currentGroup.replace("Group ", "").trim();
             let groupKeys = Object.keys(linksMap).filter(c => c.startsWith(groupLetter));
 
@@ -513,7 +500,6 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
                 .then(r => r.json())
                 .then(res => {
                     if (res.status === 'success') {
-                        console.log('Order saved to server:', res.message);
                     }
                 })
                 .catch(e => console.error('Failed to save order to server', e));
@@ -522,10 +508,10 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
         window.moveLinkUp = function(code) {
             const currentGroup = localStorage.getItem('userGroup') || "Group A";
             const groupLetter = currentGroup.replace("Group ", "").trim();
-            let linksMap = JSON.parse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}');
+            let linksMap = {}; try { linksMap = JSON.parse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}'); } catch (e) { linksMap = {}; }
             let groupKeys = Object.keys(linksMap).filter(c => c.startsWith(groupLetter));
             
-            let customOrder = JSON.parse(localStorage.getItem('PERSONAL_LINKS_ORDER_' + currentGroup) || '[]');
+            let customOrder = []; try { customOrder = JSON.parse(localStorage.getItem('PERSONAL_LINKS_ORDER_' + currentGroup) || '[]'); } catch (e) { customOrder = []; }
             if (customOrder.length > 0) {
                 let filteredOrder = customOrder.filter(k => groupKeys.includes(k));
                 groupKeys.forEach(k => {
@@ -562,10 +548,10 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
         window.moveLinkDown = function(code) {
             const currentGroup = localStorage.getItem('userGroup') || "Group A";
             const groupLetter = currentGroup.replace("Group ", "").trim();
-            let linksMap = JSON.parse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}');
+            let linksMap = {}; try { linksMap = JSON.parse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}'); } catch (e) { linksMap = {}; }
             let groupKeys = Object.keys(linksMap).filter(c => c.startsWith(groupLetter));
             
-            let customOrder = JSON.parse(localStorage.getItem('PERSONAL_LINKS_ORDER_' + currentGroup) || '[]');
+            let customOrder = []; try { customOrder = JSON.parse(localStorage.getItem('PERSONAL_LINKS_ORDER_' + currentGroup) || '[]'); } catch (e) { customOrder = []; }
             if (customOrder.length > 0) {
                 let filteredOrder = customOrder.filter(k => groupKeys.includes(k));
                 groupKeys.forEach(k => {
@@ -613,14 +599,14 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
                     if (res.status !== 'success') {
                         console.warn("Server delete failed, deleting locally:", res);
                     }
-                    let linksMap = JSON.parse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}');
+                    let linksMap = {}; try { linksMap = JSON.parse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}'); } catch (e) { linksMap = {}; }
                     delete linksMap[code];
                     localStorage.setItem('PERSONAL_LINKS_MAP', JSON.stringify(linksMap));
                     refreshLinksMonitor();
                     showToast("🗑️ تم حذف الربط بنجاح", "success");
                 }).catch(e => {
                     console.warn("Network error deleting link, deleting locally:", e);
-                    let linksMap = JSON.parse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}');
+                    let linksMap = {}; try { linksMap = JSON.parse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}'); } catch (e) { linksMap = {}; }
                     delete linksMap[code];
                     localStorage.setItem('PERSONAL_LINKS_MAP', JSON.stringify(linksMap));
                     refreshLinksMonitor();
@@ -678,7 +664,7 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
             }
 
             const currentGroup = localStorage.getItem('userGroup') || "Group A";
-            let linksMap = JSON.parse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}');
+            let linksMap = {}; try { linksMap = JSON.parse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}'); } catch (e) { linksMap = {}; }
             const groupLetter = currentGroup.replace("Group ", "").trim();
             let groupKeys = Object.keys(linksMap).filter(code => code.startsWith(groupLetter));
 
@@ -740,7 +726,7 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
             document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'));
             document.querySelectorAll('.sidebar a').forEach(a => a.classList.remove('active'));
 
-            document.getElementById(`view-${viewId}`).classList.add('active');
+            const _tv = document.getElementById(`view-${viewId}`); if (!_tv) return; _tv.classList.add('active');
             const navItem = document.getElementById(`nav-${viewId}`);
             if (navItem) navItem.classList.add('active');
         }
@@ -748,7 +734,7 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
         function toggleDarkMode() {
             document.body.classList.toggle('dark-mode');
             localStorage.setItem('darkMode', document.body.classList.contains('dark-mode'));
-            if (myChart) extractTop5();
+            if (myChart && typeof extractLeaderboard === 'function') extractLeaderboard(false);
         }
 
         function togglePerformanceMode() {
@@ -838,8 +824,8 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
                 overlay.innerHTML = `
                     <div class="custom-modal-card">
                         <div class="custom-modal-icon-container ${iconClass}">${icon}</div>
-                        <h3 class="custom-modal-title">${title}</h3>
-                        <p class="custom-modal-message">${message}</p>
+                        <h3 class="custom-modal-title">${escapeHtml(title)}</h3>
+                        <p class="custom-modal-message">${escapeHtml(message)}</p>
                         <div class="custom-modal-actions">
                             <button class="custom-modal-btn custom-modal-btn-confirm" id="custom-modal-ok">حسناً 👍</button>
                         </div>
@@ -896,8 +882,8 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
                 overlay.innerHTML = `
                     <div class="custom-modal-card">
                         <div class="custom-modal-icon-container ${iconClass}">${icon}</div>
-                        <h3 class="custom-modal-title">${title}</h3>
-                        <p class="custom-modal-message">${message}</p>
+                        <h3 class="custom-modal-title">${escapeHtml(title)}</h3>
+                        <p class="custom-modal-message">${escapeHtml(message)}</p>
                         <div class="custom-modal-actions">
                             <button class="custom-modal-btn custom-modal-btn-cancel" id="custom-modal-cancel">إلغاء ✖️</button>
                             <button class="custom-modal-btn custom-modal-btn-confirm" id="custom-modal-confirm">تأكيد 📥</button>
@@ -982,7 +968,7 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
         }
 
         function getAuthParams() {
-            return `&email=${encodeURIComponent(localStorage.getItem('userEmail'))}&token=${encodeURIComponent(localStorage.getItem('sessionToken'))}&group=${encodeURIComponent(localStorage.getItem('userGroup'))}`;
+            return `&email=${encodeURIComponent(localStorage.getItem('userEmail') || '')}&token=${encodeURIComponent(localStorage.getItem('sessionToken') || '')}&group=${encodeURIComponent(localStorage.getItem('userGroup') || '')}`;
         }
 
 
@@ -1317,7 +1303,7 @@ const CENTRAL_LINKS_API = EDUNEERS_CFG.CENTRAL_LINKS_API || "https://script.goog
                 listHtml += `
             <div class="leader-card ${rankClass}">
                 <div class="leader-rank">${rankIcon}</div>
-                <div class="leader-name" style="flex:1; padding-right:15px; text-align:right;">${s.n} <br><span style="font-size:11px; color:var(--text-muted); font-family:monospace;">${s.id}</span></div>
+                <div class="leader-name" style="flex:1; padding-right:15px; text-align:right;">${escapeHtml(s.n)} <br><span style="font-size:11px; color:var(--text-muted); font-family:monospace;">${escapeHtml(s.id)}</span></div>
                 <div class="leader-score">${s.t} Pt</div>
             </div>`;
             });
@@ -1455,7 +1441,7 @@ window.loadDashboardStudents = async function(useCache = true, forceRosterOnly =
         }
 
         // Get the list of all student codes for the current group from local links map
-        let linksMap = JSON.parse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}');
+        let linksMap = {}; try { linksMap = JSON.parse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}'); } catch (e) { linksMap = {}; }
         const currentGroup = localStorage.getItem('userGroup') || "Group A";
         const groupLetter = currentGroup.replace("Group ", "").trim(); // e.g. "K"
         
@@ -1516,7 +1502,7 @@ window.loadDashboardStudents = async function(useCache = true, forceRosterOnly =
 // 🎓 Sort students numerically or by custom links order
 function sortDashboardStudentsList() {
     const currentGroup = localStorage.getItem('userGroup') || "Group A";
-    const customOrder = JSON.parse(localStorage.getItem('PERSONAL_LINKS_ORDER_' + currentGroup) || '[]');
+    const customOrder = window.safeJsonParse(localStorage.getItem('PERSONAL_LINKS_ORDER_' + currentGroup) || '[]', []);
     
     if (customOrder.length > 0) {
         window.dashboardStudents.sort((a, b) => {
@@ -1591,15 +1577,15 @@ function renderDashboardGrid(students) {
         <div class="glass-panel dashboard-card" style="padding: 20px; border-radius: 16px; display: flex; flex-direction: column; justify-content: space-between; border: 1px solid rgba(255,255,255,0.05); transition: transform 0.2s, border-color 0.2s; position: relative; overflow: hidden; background: rgba(255,255,255,0.01);">
             <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 15px; text-align: right;" dir="rtl">
                 <div style="width: 42px; height: 42px; background: rgba(0, 210, 255, 0.1); border: 1px solid rgba(0, 210, 255, 0.2); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; color: var(--electric-blue); font-weight: bold; flex-shrink: 0;">
-                    ${s.code.substring(0, 2).toUpperCase()}
+                    ${escapeHtml((s.code || '').substring(0, 2).toUpperCase())}
                 </div>
                 <div style="flex: 1; min-width: 0;">
-                    <div style="font-weight: 800; font-size: 14px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${s.name}">${s.name}</div>
-                    <div style="font-size: 12px; color: var(--accent); font-weight: bold; margin-top: 2px;">${s.code}</div>
+                    <div style="font-weight: 800; font-size: 14px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${escapeHtml(s.name)}">${escapeHtml(s.name)}</div>
+                    <div style="font-size: 12px; color: var(--accent); font-weight: bold; margin-top: 2px;">${escapeHtml(s.code)}</div>
                 </div>
             </div>
             
-            <button class="btn-submit" onclick="openDashboardGradeModal('${s.id}')" style="margin: 0; padding: 10px; font-size: 12px; width: 100%; border-radius: 8px; background: rgba(0, 210, 255, 0.1); border: 1px solid rgba(0, 210, 255, 0.3); color: var(--electric-blue); font-weight: bold; transition: all 0.2s ease; cursor: pointer;">
+            <button class="btn-submit" onclick="openDashboardGradeModal('${escapeJsString(s.id)}')" style="margin: 0; padding: 10px; font-size: 12px; width: 100%; border-radius: 8px; background: rgba(0, 210, 255, 0.1); border: 1px solid rgba(0, 210, 255, 0.3); color: var(--electric-blue); font-weight: bold; transition: all 0.2s ease; cursor: pointer;">
                 رصد تقييم المتدرب ✍️
             </button>
         </div>
@@ -1742,9 +1728,7 @@ window.saveDashboardStudentGrade = async function() {
     showLoader(true, "جاري حفظ ومزامنة التقييم... 💾");
     
     const attActive = document.getElementById('dbModalAttBtn').classList.contains('active-att');
-    if (attActive) {
-        promises.push(fetch(`${centralApi}?action=scan&qrCode=${code}&lectureNum=${lec}&weight=15${auth}`).then(r => r.json()).catch(e => ({})));
-    }
+    promises.push(fetch(`${centralApi}?action=${attActive ? 'scan' : 'deleteAttendance'}&qrCode=${encodeURIComponent(code)}&lectureNum=${encodeURIComponent(lec)}${attActive ? '&weight=15' : ''}${auth}`).then(r => r.json()).catch(e => ({})));
     
     let taskValRaw = document.getElementById('dbModalValTask').value.trim();
     let quizValRaw = document.getElementById('dbModalValQuiz').value.trim();
@@ -1764,12 +1748,12 @@ window.saveDashboardStudentGrade = async function() {
     
     let taskVal = convertNumerals(taskValRaw);
     if (taskVal !== "") {
-        promises.push(fetch(`${centralApi}?action=saveGrade&qrCode=${code}&taskNum=${lec}&val=${taskVal}${auth}`).then(r => r.json()).catch(e => ({})));
+        promises.push(fetch(`${centralApi}?action=saveGrade&qrCode=${encodeURIComponent(code)}&taskNum=${encodeURIComponent(lec)}&val=${encodeURIComponent(taskVal)}${auth}`).then(r => r.json()).catch(e => ({})));
     }
     
     let quizVal = convertNumerals(quizValRaw);
     if (quizVal !== "") {
-        promises.push(fetch(`${centralApi}?action=saveQuiz&qrCode=${code}&quizNum=${lec}&val=${quizVal}${auth}`).then(r => r.json()).catch(e => ({})));
+        promises.push(fetch(`${centralApi}?action=saveQuiz&qrCode=${encodeURIComponent(code)}&quizNum=${encodeURIComponent(lec)}&val=${encodeURIComponent(quizVal)}${auth}`).then(r => r.json()).catch(e => ({})));
     }
     
     let f = document.getElementById('dbModalFeedBtn').classList.contains('active-att') ? 5 : 0;
@@ -1782,26 +1766,26 @@ window.saveDashboardStudentGrade = async function() {
     if (a) localStorage.setItem(`att_${code}_${lec}`, '1');
     else localStorage.removeItem(`att_${code}_${lec}`);
     
-    promises.push(fetch(`${centralApi}?action=saveExtra&qrCode=${code}&lectureNum=${lec}&feedback=${f ? 1 : 0}&attitude=${a}&bonus=${b}${auth}`).then(r => r.json()).catch(e => ({})));
+    promises.push(fetch(`${centralApi}?action=saveExtra&qrCode=${encodeURIComponent(code)}&lectureNum=${encodeURIComponent(lec)}&feedback=${f ? 1 : 0}&attitude=${a}&bonus=${b}${auth}`).then(r => r.json()).catch(e => ({})));
     
     // === SYNC to Individual Student Sheet ===
     let personalApi = getPersonalApi(code);
     if (personalApi) {
         if (attActive) {
             promises.push(
-                fetch(`${personalApi}?action=update&qrCode=${code}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('attendance .15')}&val=15`)
+                fetch(`${personalApi}?action=update&qrCode=${encodeURIComponent(code)}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('attendance .15')}&val=15`)
                         .then(r => r.json()).catch(e => ({}))
                 );
         }
         if (taskVal !== "") {
             promises.push(
-                fetch(`${personalApi}?action=update&qrCode=${code}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('Main task. 70')}&val=${taskVal}`)
+                fetch(`${personalApi}?action=update&qrCode=${encodeURIComponent(code)}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('Main task. 70')}&val=${encodeURIComponent(taskVal)}`)
                     .then(r => r.json()).catch(e => ({}))
             );
         }
         if (quizVal !== "") {
             promises.push(
-                fetch(`${personalApi}?action=update&qrCode=${code}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('online quize 25')}&val=${quizVal}`)
+                fetch(`${personalApi}?action=update&qrCode=${encodeURIComponent(code)}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('online quize 25')}&val=${encodeURIComponent(quizVal)}`)
                     .then(r => r.json()).catch(e => ({}))
             );
         }
@@ -1809,11 +1793,11 @@ window.saveDashboardStudentGrade = async function() {
         if (f) combinedAtt += 5;
         if (a) combinedAtt += 5;
         promises.push(
-            fetch(`${personalApi}?action=update&qrCode=${code}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('attitude .10')}&val=${combinedAtt}`)
+            fetch(`${personalApi}?action=update&qrCode=${encodeURIComponent(code)}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('attitude .10')}&val=${encodeURIComponent(combinedAtt)}`)
                 .then(r => r.json()).catch(e => ({}))
         );
         promises.push(
-            fetch(`${personalApi}?action=update&qrCode=${code}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('bonus')}&val=${b}`)
+            fetch(`${personalApi}?action=update&qrCode=${encodeURIComponent(code)}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('bonus')}&val=${encodeURIComponent(b)}`)
                 .then(r => r.json()).catch(e => ({}))
         );
     }
@@ -1825,8 +1809,12 @@ window.saveDashboardStudentGrade = async function() {
     }
     
     try {
-        await Promise.all(promises);
+        const _res = await Promise.all(promises);
         showLoader(false);
+        if (!_res.some(r => r && r.status === 'success')) {
+            playBeep('error');
+            return showToast("❌ لم يؤكد السيرفر الحفظ — حاول مجدداً", "error");
+        }
         playBeep('success');
         showToast(`✅ تم حفظ تقييم ${student.name} للمحاضرة ${lec} بنجاح!`, "success");
         closeDashboardGradeModal();
@@ -1930,7 +1918,6 @@ window.loadExcelDashboardSheet = async function(useCache = true) {
             fetch(`${api}?action=getTop&extraOnly=1&fromLec=${lec}&toLec=${lec}${auth}`).then(r => r.json()).catch(e => ({})),
             fetch(`${api}?action=getTop&fromLec=${lec}&toLec=${lec}${auth}`).then(r => r.json()).catch(e => null)
         ]);
-        console.log('🧪 rExtra (extraOnly=1) first score:', rExtra?.scores?.[0], '🔑 keys:', Object.keys(rExtra?.scores?.[0] || {}));
 
         const gradesMap = {};
         // Default grades for everyone
@@ -1998,8 +1985,6 @@ window.loadExcelDashboardSheet = async function(useCache = true) {
         }
 
         window.excelGradesMap = gradesMap;
-        console.log('🧪 gradesMap sample:', window.dashboardStudents?.[0]?.id, gradesMap[window.dashboardStudents?.[0]?.id]);
-        console.log('🧪 excelGradesMap N2:', window.excelGradesMap['N2EDUR9'], 'feedback', window.excelGradesMap['N2EDUR9']?.feedback, 'attitude', window.excelGradesMap['N2EDUR9']?.attitude);
         renderExcelGrid();
         calculateSubmitPct();
     } catch (e) {
@@ -2079,48 +2064,48 @@ window.renderExcelGrid = function() {
         }
 
         html += `
-        <tr id="excel-row-${s.id}" style="border-bottom: 1px solid rgba(255, 255, 255, 0.05); transition: background 0.2s;" class="excel-tr">
-            <td style="padding: 10px 8px; text-align: center; font-weight: bold; color: var(--accent); font-family: monospace; font-size: 13px;">${s.code}</td>
-            <td style="padding: 10px 8px; font-weight: 800; color: #fff; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 250px;" title="${s.name}">${s.name}</td>
+        <tr id="excel-row-${escapeHtml(s.id)}" style="border-bottom: 1px solid rgba(255, 255, 255, 0.05); transition: background 0.2s;" class="excel-tr">
+            <td style="padding: 10px 8px; text-align: center; font-weight: bold; color: var(--accent); font-family: monospace; font-size: 13px;">${escapeHtml(s.code)}</td>
+            <td style="padding: 10px 8px; font-weight: 800; color: #fff; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 250px;" title="${escapeHtml(s.name)}">${escapeHtml(s.name)}</td>
             
             <!-- Attendance (15) -->
             <td style="padding: 10px 8px; text-align: center;">
-                <input type="checkbox" ${attendChecked} id="excel-att-${s.id}" onchange="recalculateExcelSum('${s.id}')" style="width: 18px; height: 18px; cursor: pointer; accent-color: var(--electric-blue);">
+                <input type="checkbox" ${attendChecked} id="excel-att-${escapeHtml(s.id)}" onchange="recalculateExcelSum('${escapeJsString(s.id)}')" style="width: 18px; height: 18px; cursor: pointer; accent-color: var(--electric-blue);">
             </td>
             
             <!-- Task (70) -->
             <td style="padding: 10px 8px; text-align: center;">
-                <input type="number" value="${g.task}" id="excel-task-${s.id}" oninput="recalculateExcelSum('${s.id}')" style="width: 70px; text-align: center; border-radius: 6px; padding: 6px 4px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.4); color: #fff; font-weight: bold; font-size: 13px; outline: none; transition: border-color 0.2s;" min="0" max="70" placeholder="0">
+                <input type="number" value="${escapeHtml(g.task)}" id="excel-task-${escapeHtml(s.id)}" oninput="recalculateExcelSum('${escapeJsString(s.id)}')" style="width: 70px; text-align: center; border-radius: 6px; padding: 6px 4px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.4); color: #fff; font-weight: bold; font-size: 13px; outline: none; transition: border-color 0.2s;" min="0" max="70" placeholder="0">
             </td>
             
             <!-- Quiz (25) -->
             <td style="padding: 10px 8px; text-align: center;">
-                <input type="number" value="${g.quiz}" id="excel-quiz-${s.id}" oninput="recalculateExcelSum('${s.id}')" onblur="autoSaveQuizField('${s.id}')" style="width: 70px; text-align: center; border-radius: 6px; padding: 6px 4px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.4); color: #fff; font-weight: bold; font-size: 13px; outline: none; transition: border-color 0.2s;" min="0" max="25" placeholder="0">
+                <input type="number" value="${escapeHtml(g.quiz)}" id="excel-quiz-${escapeHtml(s.id)}" oninput="recalculateExcelSum('${escapeJsString(s.id)}')" onblur="autoSaveQuizField('${escapeJsString(s.id)}')" style="width: 70px; text-align: center; border-radius: 6px; padding: 6px 4px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.4); color: #fff; font-weight: bold; font-size: 13px; outline: none; transition: border-color 0.2s;" min="0" max="25" placeholder="0">
             </td>
             
             <!-- Feedback (5) -->
             <td style="padding: 10px 8px; text-align: center;">
-                <input type="checkbox" ${feedbackChecked} id="excel-feed-${s.id}" onchange="recalculateExcelSum('${s.id}')" style="width: 18px; height: 18px; cursor: pointer; accent-color: var(--electric-blue);">
+                <input type="checkbox" ${feedbackChecked} id="excel-feed-${escapeHtml(s.id)}" onchange="recalculateExcelSum('${escapeJsString(s.id)}')" style="width: 18px; height: 18px; cursor: pointer; accent-color: var(--electric-blue);">
             </td>
             
             <!-- Attitude (5) -->
             <td style="padding: 10px 8px; text-align: center;">
-                <input type="checkbox" ${attitudeChecked} id="excel-attit-${s.id}" onchange="recalculateExcelSum('${s.id}')" style="width: 18px; height: 18px; cursor: pointer; accent-color: var(--electric-blue);">
+                <input type="checkbox" ${attitudeChecked} id="excel-attit-${escapeHtml(s.id)}" onchange="recalculateExcelSum('${escapeJsString(s.id)}')" style="width: 18px; height: 18px; cursor: pointer; accent-color: var(--electric-blue);">
             </td>
             
             <!-- Bonus -->
             <td style="padding: 10px 8px; text-align: center;">
-                <input type="number" value="${g.bonus || ''}" id="excel-bonus-${s.id}" oninput="recalculateExcelSum('${s.id}')" style="width: 65px; text-align: center; border-radius: 6px; padding: 6px 4px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.4); color: #fff; font-weight: bold; font-size: 13px; outline: none; transition: border-color 0.2s;" placeholder="0">
+                <input type="number" value="${escapeHtml(g.bonus || '')}" id="excel-bonus-${escapeHtml(s.id)}" oninput="recalculateExcelSum('${escapeJsString(s.id)}')" style="width: 65px; text-align: center; border-radius: 6px; padding: 6px 4px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.4); color: #fff; font-weight: bold; font-size: 13px; outline: none; transition: border-color 0.2s;" placeholder="0">
             </td>
             
             <!-- Sum -->
             <td style="padding: 10px 8px; text-align: center;">
-                <span id="excel-sum-${s.id}" style="font-weight: 900; font-size: 12px; padding: 4px 10px; border-radius: 20px; background: ${sumBg}; color: ${sumColor}; border: 1px solid ${sumBorder}; font-family: monospace;">${sum}</span>
+                <span id="excel-sum-${escapeHtml(s.id)}" style="font-weight: 900; font-size: 12px; padding: 4px 10px; border-radius: 20px; background: ${sumBg}; color: ${sumColor}; border: 1px solid ${sumBorder}; font-family: monospace;">${sum}</span>
             </td>
             
             <!-- Actions -->
             <td style="padding: 10px 8px; text-align: center;">
-                <button id="excel-save-btn-${s.id}" onclick="saveExcelRow('${s.id}')" style="background: rgba(0, 210, 255, 0.15); border: 1px solid rgba(0, 210, 255, 0.3); color: var(--electric-blue); padding: 6px 12px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 11px; transition: all 0.2s ease; width: 85px;">حفظ 💾</button>
+                <button id="excel-save-btn-${escapeHtml(s.id)}" onclick="saveExcelRow('${escapeJsString(s.id)}')" style="background: rgba(0, 210, 255, 0.15); border: 1px solid rgba(0, 210, 255, 0.3); color: var(--electric-blue); padding: 6px 12px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 11px; transition: all 0.2s ease; width: 85px;">حفظ 💾</button>
             </td>
         </tr>
         `;
@@ -2189,9 +2174,11 @@ window.saveAllExcelRows = async function() {
     if (!btn || btn.disabled) return;
 
     const lec = document.getElementById('dbLecFrom').value || "1";
+    if (!await showCustomConfirm(`سيتم حفظ ${students.length} طالب للمحاضرة ${lec} — الحضور غير المحدد سيُحذف، والخانات الفارغة ستُحفظ صفراً. متأكد؟`, "تأكيد حفظ الكل")) return;
     const auth = getAuthParams();
     const centralApi = getEffectiveApi(GRADES_API);
     let allPromises = [];
+    let failedCount = 0;
     let savedCount = 0;
     let skipCount = 0;
     let taskName = "TASK " + lec;
@@ -2228,40 +2215,41 @@ window.saveAllExcelRows = async function() {
         let promises = [];
 
         if (attActive) {
-            promises.push(fetch(`${centralApi}?action=scan&qrCode=${code}&lectureNum=${lec}&weight=15${auth}`).then(r => r.json()).catch(e => ({})));
+            promises.push(fetch(`${centralApi}?action=scan&qrCode=${encodeURIComponent(code)}&lectureNum=${encodeURIComponent(lec)}&weight=15${auth}`).then(r => r.json()).catch(e => ({})));
         } else {
-            promises.push(fetch(`${centralApi}?action=deleteAttendance&qrCode=${code}&lectureNum=${lec}${auth}`).then(r => r.json()).catch(e => ({})));
+            promises.push(fetch(`${centralApi}?action=deleteAttendance&qrCode=${encodeURIComponent(code)}&lectureNum=${encodeURIComponent(lec)}${auth}`).then(r => r.json()).catch(e => ({})));
         }
 
         if (taskVal !== "") {
-            promises.push(fetch(`${centralApi}?action=saveGrade&qrCode=${code}&taskNum=${lec}&val=${taskVal}${auth}`).then(r => r.json()).catch(e => ({})));
+            promises.push(fetch(`${centralApi}?action=saveGrade&qrCode=${encodeURIComponent(code)}&taskNum=${encodeURIComponent(lec)}&val=${encodeURIComponent(taskVal)}${auth}`).then(r => r.json()).catch(e => ({})));
         }
 
         if (quizVal !== "") {
-            promises.push(fetch(`${centralApi}?action=saveQuiz&qrCode=${code}&quizNum=${lec}&val=${quizVal}${auth}`).then(r => r.json()).catch(e => ({})));
+            promises.push(fetch(`${centralApi}?action=saveQuiz&qrCode=${encodeURIComponent(code)}&quizNum=${encodeURIComponent(lec)}&val=${encodeURIComponent(quizVal)}${auth}`).then(r => r.json()).catch(e => ({})));
         }
 
-        const saveUrl = `${centralApi}?action=saveExtra&qrCode=${code}&lectureNum=${lec}&feedback=${f ? 1 : 0}&attitude=${a}&bonus=${b}${auth}`;
-        console.log('🔍 saveAllExcelRows saveExtra URL:', saveUrl);
-        promises.push(fetch(saveUrl).then(r => r.json().then(j => { console.log('🔍 saveAllExcelRows response:', j); return j; })).catch(e => ({})));
+        const saveUrl = `${centralApi}?action=saveExtra&qrCode=${encodeURIComponent(code)}&lectureNum=${encodeURIComponent(lec)}&feedback=${f ? 1 : 0}&attitude=${a}&bonus=${encodeURIComponent(b)}${auth}`;
+        promises.push(fetch(saveUrl).then(r => r.json()).catch(e => ({})));
 
         let personalApi = getPersonalApi(code);
         if (personalApi) {
-            promises.push(fetch(`${personalApi}?action=update&qrCode=${code}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('attendance .15')}&val=${attActive ? 15 : 0}`).then(r => r.json()).catch(e => ({})));
+            promises.push(fetch(`${personalApi}?action=update&qrCode=${encodeURIComponent(code)}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('attendance .15')}&val=${attActive ? 15 : 0}`).then(r => r.json()).catch(e => ({})));
             if (taskVal !== "") {
-                promises.push(fetch(`${personalApi}?action=update&qrCode=${code}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('Main task. 70')}&val=${taskVal}`).then(r => r.json()).catch(e => ({})));
+                promises.push(fetch(`${personalApi}?action=update&qrCode=${encodeURIComponent(code)}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('Main task. 70')}&val=${encodeURIComponent(taskVal)}`).then(r => r.json()).catch(e => ({})));
             }
             if (quizVal !== "") {
-                promises.push(fetch(`${personalApi}?action=update&qrCode=${code}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('online quize 25')}&val=${quizVal}`).then(r => r.json()).catch(e => ({})));
+                promises.push(fetch(`${personalApi}?action=update&qrCode=${encodeURIComponent(code)}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('online quize 25')}&val=${encodeURIComponent(quizVal)}`).then(r => r.json()).catch(e => ({})));
             }
             let combinedAtt = 0;
             if (f) combinedAtt += 5;
             if (a) combinedAtt += 5;
-            promises.push(fetch(`${personalApi}?action=update&qrCode=${code}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('attitude .10')}&val=${combinedAtt}`).then(r => r.json()).catch(e => ({})));
-            promises.push(fetch(`${personalApi}?action=update&qrCode=${code}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('bonus')}&val=${b}`).then(r => r.json()).catch(e => ({})));
+            promises.push(fetch(`${personalApi}?action=update&qrCode=${encodeURIComponent(code)}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('attitude .10')}&val=${encodeURIComponent(combinedAtt)}`).then(r => r.json()).catch(e => ({})));
+            promises.push(fetch(`${personalApi}?action=update&qrCode=${encodeURIComponent(code)}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('bonus')}&val=${encodeURIComponent(b)}`).then(r => r.json()).catch(e => ({})));
         }
 
-        allPromises.push(Promise.all(promises).then(() => { savedCount++; }));
+        allPromises.push(Promise.all(promises).then((res) => {
+            if (res.some(r => r && r.status === 'success')) savedCount++; else failedCount++;
+        }));
     }
 
     if (allPromises.length === 0) {
@@ -2276,8 +2264,13 @@ window.saveAllExcelRows = async function() {
 
     try {
         await Promise.all(allPromises);
-        playBeep('success');
-        showToast(`✅ تم حفظ ${savedCount} طالب بنجاح${skipCount > 0 ? ` (${skipCount} بدون درجات تاسك/كويز) ` : ''}للمحاضرة ${lec}!`, "success");
+        if (failedCount > 0) {
+            playBeep('error');
+            showToast(`⚠️ تم حفظ ${savedCount} وفشل ${failedCount} من ${students.length} للمحاضرة ${lec} — راجع الاتصال وأعد الحفظ`, "error");
+        } else {
+            playBeep('success');
+            showToast(`✅ تم حفظ ${savedCount} طالب بنجاح${skipCount > 0 ? ` (${skipCount} بدون درجات تاسك/كويز) ` : ''}للمحاضرة ${lec}!`, "success");
+        }
     } catch (e) {
         console.error("Save All Excel Rows Error:", e);
         playBeep('error');
@@ -2349,43 +2342,42 @@ window.saveExcelRow = async function(id) {
 
     // 1. Save Attendance Scan
     if (attActive) {
-        promises.push(fetch(`${centralApi}?action=scan&qrCode=${code}&lectureNum=${lec}&weight=15${auth}`).then(r => r.json()).catch(e => ({})));
+        promises.push(fetch(`${centralApi}?action=scan&qrCode=${encodeURIComponent(code)}&lectureNum=${encodeURIComponent(lec)}&weight=15${auth}`).then(r => r.json()).catch(e => ({})));
     } else {
-        promises.push(fetch(`${centralApi}?action=deleteAttendance&qrCode=${code}&lectureNum=${lec}${auth}`).then(r => r.json()).catch(e => ({})));
+        promises.push(fetch(`${centralApi}?action=deleteAttendance&qrCode=${encodeURIComponent(code)}&lectureNum=${encodeURIComponent(lec)}${auth}`).then(r => r.json()).catch(e => ({})));
     }
     
     // 2. Save Task
     let taskVal = convertNumerals(taskValRaw);
     if (taskVal !== "") {
-        promises.push(fetch(`${centralApi}?action=saveGrade&qrCode=${code}&taskNum=${lec}&val=${taskVal}${auth}`).then(r => r.json()).catch(e => ({})));
+        promises.push(fetch(`${centralApi}?action=saveGrade&qrCode=${encodeURIComponent(code)}&taskNum=${encodeURIComponent(lec)}&val=${encodeURIComponent(taskVal)}${auth}`).then(r => r.json()).catch(e => ({})));
     }
 
     // 3. Save Quiz
     let quizVal = convertNumerals(quizValRaw);
     if (quizVal !== "") {
-        promises.push(fetch(`${centralApi}?action=saveQuiz&qrCode=${code}&quizNum=${lec}&val=${quizVal}${auth}`).then(r => r.json()).catch(e => ({})));
+        promises.push(fetch(`${centralApi}?action=saveQuiz&qrCode=${encodeURIComponent(code)}&quizNum=${encodeURIComponent(lec)}&val=${encodeURIComponent(quizVal)}${auth}`).then(r => r.json()).catch(e => ({})));
     }
 
     // 4. Save Extras (Feedback, Attitude, Bonus)
-    const saveUrl = `${centralApi}?action=saveExtra&qrCode=${code}&lectureNum=${lec}&feedback=${f ? 1 : 0}&attitude=${a}&bonus=${b}${auth}`;
-    console.log('🔍 saveExcelRow saveExtra URL:', saveUrl);
-    promises.push(fetch(saveUrl).then(r => r.json().then(j => { console.log('🔍 saveExcelRow response:', j); return j; })).catch(e => ({})));
+    const saveUrl = `${centralApi}?action=saveExtra&qrCode=${encodeURIComponent(code)}&lectureNum=${encodeURIComponent(lec)}&feedback=${f ? 1 : 0}&attitude=${a}&bonus=${encodeURIComponent(b)}${auth}`;
+        promises.push(fetch(saveUrl).then(r => r.json()).catch(e => ({})));
 
     // === SYNC to Personal Sheet ===
     let personalApi = getPersonalApi(code);
     if (personalApi) {
-        promises.push(fetch(`${personalApi}?action=update&qrCode=${code}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('attendance .15')}&val=${attActive ? 15 : 0}`).then(r => r.json()).catch(e => ({})));
+        promises.push(fetch(`${personalApi}?action=update&qrCode=${encodeURIComponent(code)}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('attendance .15')}&val=${attActive ? 15 : 0}`).then(r => r.json()).catch(e => ({})));
         if (taskVal !== "") {
-            promises.push(fetch(`${personalApi}?action=update&qrCode=${code}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('Main task. 70')}&val=${taskVal}`).then(r => r.json()).catch(e => ({})));
+            promises.push(fetch(`${personalApi}?action=update&qrCode=${encodeURIComponent(code)}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('Main task. 70')}&val=${encodeURIComponent(taskVal)}`).then(r => r.json()).catch(e => ({})));
         }
         if (quizVal !== "") {
-            promises.push(fetch(`${personalApi}?action=update&qrCode=${code}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('online quize 25')}&val=${quizVal}`).then(r => r.json()).catch(e => ({})));
+            promises.push(fetch(`${personalApi}?action=update&qrCode=${encodeURIComponent(code)}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('online quize 25')}&val=${encodeURIComponent(quizVal)}`).then(r => r.json()).catch(e => ({})));
         }
         let combinedAtt = 0;
         if (f) combinedAtt += 5;
         if (a) combinedAtt += 5;
-        promises.push(fetch(`${personalApi}?action=update&qrCode=${code}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('attitude .10')}&val=${combinedAtt}`).then(r => r.json()).catch(e => ({})));
-        promises.push(fetch(`${personalApi}?action=update&qrCode=${code}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('bonus')}&val=${b}`).then(r => r.json()).catch(e => ({})));
+        promises.push(fetch(`${personalApi}?action=update&qrCode=${encodeURIComponent(code)}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('attitude .10')}&val=${encodeURIComponent(combinedAtt)}`).then(r => r.json()).catch(e => ({})));
+        promises.push(fetch(`${personalApi}?action=update&qrCode=${encodeURIComponent(code)}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('bonus')}&val=${encodeURIComponent(b)}`).then(r => r.json()).catch(e => ({})));
     }
 
     if (promises.length === 0) {
@@ -2400,8 +2392,8 @@ window.saveExcelRow = async function(id) {
     }
 
     try {
-        await Promise.all(promises);
-        
+        const _res = await Promise.all(promises);
+        if (!_res.some(r => r && r.status === 'success')) throw new Error('no success response');
         playBeep('success');
         btn.innerText = "تم الحفظ ✅";
         btn.style.background = 'rgba(16, 185, 129, 0.15)';
@@ -2593,10 +2585,8 @@ window.processFeedbackImport = async function() {
                         }
                     }
                     const existingBonus = existingBonusMap[code] || 0;
-                    const saveExtraUrl = `${centralApi}?action=saveExtra&qrCode=${code}&lectureNum=${lec}&feedback=1&attitude=${existingAttitude}&bonus=${existingBonus}${auth}`;
-                    console.log('🔍 feedbackImport saveExtra URL:', saveExtraUrl);
+                    const saveExtraUrl = `${centralApi}?action=saveExtra&qrCode=${encodeURIComponent(code)}&lectureNum=${encodeURIComponent(lec)}&feedback=1&attitude=${existingAttitude}&bonus=${existingBonus}${auth}`;
                     const res = await fetch(saveExtraUrl).then(r => r.json());
-                    console.log('🔍 feedbackImport response:', res);
                 if (res.status === 'success') {
                     // Track feedback + attitude state locally
                     localStorage.setItem(`fb_${code}_${lec}`, '1');
@@ -2606,7 +2596,7 @@ window.processFeedbackImport = async function() {
                     const combinedAtt = existingAttitude + 5; // feedback 5
                     let personalApi = getPersonalApi(code);
                     if (personalApi) {
-                        await fetch(`${personalApi}?action=update&qrCode=${code}&taskName=${encodeURIComponent('TASK ' + lec)}&category=${encodeURIComponent('attitude .10')}&val=${combinedAtt}`).then(r => r.json()).catch(e => {});
+                        await fetch(`${personalApi}?action=update&qrCode=${encodeURIComponent(code)}&taskName=${encodeURIComponent('TASK ' + lec)}&category=${encodeURIComponent('attitude .10')}&val=${encodeURIComponent(combinedAtt)}`).then(r => r.json()).catch(e => {});
                     }
                     results.success++;
                     logLines.push(`✅ [${groupName}] ${code} - تم`);
@@ -2758,7 +2748,7 @@ function renderRubricConfig() {
     for (let i = 0; i < items.length; i++) {
         total += items[i].max;
         html += `<div style="display:flex; align-items:center; gap:10px; background:var(--card-bg); border-radius:10px; padding:12px 15px; margin-bottom:8px; border:1px solid rgba(128,128,128,0.1);">
-            <span style="flex:1; font-size:13px; color:var(--text-main); font-weight:600;">${items[i].name}</span>
+            <span style="flex:1; font-size:13px; color:var(--text-main); font-weight:600;">${escapeHtml(items[i].name)}</span>
             <span style="font-size:13px; font-weight:900; color:var(--electric-blue);">${items[i].max} درجة</span>
             <button onclick="deleteRubricItem(${i})" style="background:rgba(239,68,68,0.15); border:none; color:#ef4444; padding:6px 12px; border-radius:6px; cursor:pointer; font-size:11px; font-weight:bold;">🗑️</button>
         </div>`;
@@ -2812,7 +2802,7 @@ function renderRubricInGrading() {
     for (let i = 0; i < items.length; i++) {
         html += `<label style="display:flex; align-items:center; gap:8px; padding:4px 0; cursor:pointer; font-size:12px; color:var(--text-main);">
             <input type="checkbox" class="rubric-check" data-index="${i}" onchange="updateTaskFromRubric()" style="width:16px; height:16px; cursor:pointer; accent-color:var(--electric-blue);">
-            <span style="flex:1;">${items[i].name}</span>
+            <span style="flex:1;">${escapeHtml(items[i].name)}</span>
             <span style="font-weight:bold; color:var(--electric-blue); font-size:11px;">(${items[i].max})</span>
         </label>`;
     }
@@ -2843,10 +2833,10 @@ window.autoSaveQuizField = async function(studentId) {
     const centralApi = getEffectiveApi(GRADES_API);
     const taskName = "TASK " + lec;
     try {
-        await fetch(`${centralApi}?action=saveQuiz&qrCode=${code}&quizNum=${lec}&val=${quizVal}${auth}`).then(r => r.json());
+        await fetch(`${centralApi}?action=saveQuiz&qrCode=${encodeURIComponent(code)}&quizNum=${encodeURIComponent(lec)}&val=${encodeURIComponent(quizVal)}${auth}`).then(r => r.json());
         let personalApi = getPersonalApi(code);
         if (personalApi) {
-            await fetch(`${personalApi}?action=update&qrCode=${code}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('online quize 25')}&val=${quizVal}`).then(r => r.json());
+            await fetch(`${personalApi}?action=update&qrCode=${encodeURIComponent(code)}&taskName=${encodeURIComponent(taskName)}&category=${encodeURIComponent('online quize 25')}&val=${encodeURIComponent(quizVal)}`).then(r => r.json());
         }
     } catch (e) {}
 };
