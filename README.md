@@ -50,11 +50,12 @@ from CDNs at runtime.
 
 ## Changing the backend URLs
 
-Edit **`config.js` only**. It defines `window.EDUNEERS_CONFIG` with the four
-Google Apps Script deployments (`CENTRAL_LINKS_API`, `ATTENDANCE_API_URL`,
-`GRADES_API_URL`, `LOGIN_API_URL`). `index.js`, `grades.js` and
-`batch-attendance.js` read those values and fall back to the same hardcoded
-URLs if `config.js` fails to load. Do not edit the URLs in the other files.
+Edit **`config.js` only**. It defines `window.EDUNEERS_CONFIG` with every
+Google Apps Script deployment the app uses (`CENTRAL_LINKS_API`,
+`ATTENDANCE_API_URL`, `GRADES_API_URL`, `LOGIN_API_URL`,
+`CERTIFICATES_API_URL` and the three `COMPARISON_*_API_URL`s). Every page
+reads those values and falls back to the same hardcoded URLs if `config.js`
+fails to load. Do not edit the URLs in the other files.
 
 ## Known limitations
 
@@ -69,6 +70,10 @@ URLs if `config.js` fails to load. Do not edit the URLs in the other files.
 - The offline queue lives in `localStorage`, which a service worker cannot
   read, so background sync only wakes open pages; records are replayed by
   `syncOfflineData()` in `index.js` when the app is open and back online.
-- `Certificates.html` and `Comparison.html` use their own Apps Script
-  deployments (not `config.js`) — verify before changing them. Certificates
-  input columns: Code, Name, DriveLink, Email (email optional, 4th column).
+- `Certificates.html` and `Comparison.html` still call their own Apps Script
+  deployments (`CERTIFICATES_API_URL`, `COMPARISON_*_API_URL` in
+  `config.js`), because their actions (`uploadToDrive`, `sendBroadcast`
+  with attachments, `getComparisonData`) may only exist in those scripts.
+  Merging them into the main deployments needs those actions added to the
+  main Apps Script projects first. Certificates input columns: Code, Name,
+  DriveLink, Email (email optional, 4th column).

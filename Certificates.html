@@ -342,6 +342,7 @@
   </style>
     <meta name="theme-color" content="#0f172a">
     <link rel="stylesheet" href="theme.css?v=2.0.0">
+    <script src="config.js?v=2.0.0"></script>
     <script src="shared.js?v=2.0.0"></script>
 </head>
 
@@ -442,7 +443,7 @@
   </div>
 
   <script>
-    const ATTENDANCE_API_URL = "https://script.google.com/macros/s/AKfycbyJEb3_K7ORGnidD1GT6AjDS3kGgHjBMMAZ7iKT7tkI4JKR7pfRknMl-UumqqWW_5Hk3Q/exec";
+    const ATTENDANCE_API_URL = (window.EDUNEERS_CONFIG && window.EDUNEERS_CONFIG.CERTIFICATES_API_URL) || "https://script.google.com/macros/s/AKfycbyJEb3_K7ORGnidD1GT6AjDS3kGgHjBMMAZ7iKT7tkI4JKR7pfRknMl-UumqqWW_5Hk3Q/exec";
     let templateImg = null, nameX = 0, nameY = 0, students = [], generatedCerts = [];
     const canvas = document.getElementById('certCanvas'), ctx = canvas.getContext('2d');
 
