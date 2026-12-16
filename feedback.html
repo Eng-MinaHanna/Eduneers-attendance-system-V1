@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Eduneers | Feedback</title>
+    <link rel="stylesheet" href="grades.css?v=1.0.5">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <script src="https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js"></script>
+    <script src="sidebar.js"></script>
+</head>
+<body class="dark-mode">
+    <div id="particles-js" style="position:fixed; top:0; left:0; width:100%; height:100%; z-index:-2; pointer-events:none;"></div>
+    <div class="circuit-bg"></div>
+
+    <div id="loader">
+        <div style="width:60px; height:60px; margin-bottom:20px; position:relative; display:flex; justify-content:center; align-items:center;">
+            <div style="position:absolute; width:100%; height:100%; border:2px solid var(--electric-blue); border-radius:50%; opacity:0.6; animation: spin 2s linear infinite;"></div>
+            <div style="width:12px; height:12px; background:var(--electric-blue); border-radius:50%; box-shadow: 0 0 20px var(--electric-blue);"></div>
+        </div>
+        <div id="loaderMsg" style="font-weight: 800; font-size: 1.1rem; letter-spacing: 1px;">جاري تجميع حزم البيانات...</div>
+        <div class="bar-bg"><div class="bar-fill" id="barFill"></div></div>
+        <div style="font-size: 24px; font-weight: 900; font-family: monospace; color: var(--electric-blue);" id="percent">0%</div>
+    </div>
+
+    <div class="navbar">
+        <div class="nav-content">
+            <div class="nav-brand">
+                <h2>⚡ <span class="brand-text">Eduneers</span> <span id="welcomeName" style="font-size: 11px; opacity:0.7;"></span></h2>
+            </div>
+            <div class="nav-actions">
+                <span id="groupBadge" class="nav-badge group-badge" style="font-size: 11px; font-weight: 800; background: rgba(0, 210, 255, 0.1); color: var(--electric-blue); padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(0, 210, 255, 0.3); display: none; white-space: nowrap; flex-shrink: 0;"></span>
+                <span id="roleBadge" class="nav-badge role-badge" style="font-size: 11px; font-weight: 800; background: rgba(245, 176, 65, 0.1); color: var(--accent); padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(245, 176, 65, 0.3); display: none; white-space: nowrap; flex-shrink: 0;"></span>
+                <button class="nav-btn" onclick="toggleDarkMode()">🌓</button>
+                <button class="nav-btn" onclick="toggleSidebar()">☰</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="sidebar-overlay" id="overlay" onclick="toggleSidebar()"></div>
+    <div class="sidebar" id="sidebar"></div>
+
+    <div class="container">
+        <div id="toast"></div>
+
+        <div id="view-feedbackImport" class="view-section admin-only active" style="display:block !important;">
+            <div style="max-width: 600px; margin: auto;">
+                <h3 style="color:var(--electric-blue); text-align:center; font-size:22px; font-weight:900; margin-bottom:5px;">💬 Feedback شامل</h3>
+                <p style="text-align:center; font-size:12px; opacity:0.7; margin-bottom:20px; color:var(--text-muted);">ارفع ملف Excel أو أدخل رابط Google Sheet لتطبيق Feedback على جميع الطلاب الموجودين</p>
+
+                <div style="background: var(--card-bg); border-radius: 16px; padding: 20px; margin-bottom: 20px; border: 1px solid rgba(128,128,128,0.15);">
+                    <div style="margin-bottom: 15px;">
+                        <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;">رقم المحاضرة (Lecture) — سيتم فحص الحضور لها أولاً:</label>
+                        <input type="number" id="fbImportLec" value="1" min="1" max="50" style="font-size:14px; width:100%; padding:12px; border:1px solid rgba(0,210,255,0.2); background:var(--card-bg); color:var(--text-main); border-radius:10px; box-sizing:border-box; text-align:center;">
+                    </div>
+                    <div style="border-top: 1px solid rgba(128,128,128,0.1); padding-top: 15px; margin-bottom: 15px;">
+                        <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;">📁 رفع ملف Excel (.xlsx .xls):</label>
+                        <input type="file" id="fbFileInput" accept=".xlsx,.xls" style="font-size:12px; width:100%; padding:10px; border:1px dashed rgba(0,210,255,0.3); background:var(--card-bg); color:var(--text-main); border-radius:10px; box-sizing:border-box;">
+                    </div>
+                    <div style="border-top: 1px solid rgba(128,128,128,0.1); padding-top: 15px; margin-bottom: 15px;">
+                        <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;">🔗 أو رابط Google Sheet (منشور كـ CSV):</label>
+                        <input type="url" id="fbSheetUrl" placeholder="https://docs.google.com/spreadsheets/d/.../export?format=csv" style="font-size:12px; width:100%; padding:12px; border:1px solid rgba(128,128,128,0.15); background:var(--card-bg); color:var(--text-main); border-radius:10px; box-sizing:border-box;">
+                    </div>
+                    <div style="border-top: 1px solid rgba(128,128,128,0.1); padding-top: 15px; margin-bottom: 15px;">
+                        <label style="font-size:12px; font-weight:bold; color:var(--text-muted); display:block; margin-bottom:6px;">✏️ أو أدخل الأكواد يدوياً (كود واحد في كل سطر):</label>
+                        <textarea id="fbManualCodes" placeholder="K2EDUR9&#10;A5EDUR9&#10;B12EDUR9" style="font-size:12px; width:100%; padding:12px; border:1px solid rgba(128,128,128,0.15); background:var(--card-bg); color:var(--text-main); border-radius:10px; box-sizing:border-box; min-height:80px; resize:vertical; font-family:monospace; direction:ltr; text-align:left;"></textarea>
+                    </div>
+                    <label style="display:flex; align-items:center; gap:8px; justify-content:center; margin-bottom:12px; font-size:12px; cursor:pointer; color:var(--text-muted);">
+                        <input type="checkbox" id="fbConsiderAttendance" checked style="width:16px; height:16px; cursor:pointer; accent-color:var(--electric-blue);">
+                        اعتبار الحضور (يُطبق فقط على من حضر المحاضرة)
+                    </label>
+                    <button id="fbSubmitBtn" onclick="processFeedbackImport()" style="width:100%; padding:14px; border:none; border-radius:12px; background:linear-gradient(135deg, var(--electric-blue), #0284c7); color:#fff; font-weight:900; font-size:14px; cursor:pointer; transition:0.3s;">🚀 تطبيق Feedback على جميع الطلاب</button>
+                </div>
+
+                <div id="fbResults" style="display:none;">
+                    <div style="background: var(--card-bg); border-radius: 16px; padding: 20px; border: 1px solid rgba(128,128,128,0.15);">
+                        <h4 style="color:var(--accent); margin:0 0 15px 0; font-size:16px;">📋 نتيجة التطبيق</h4>
+                        <div id="fbStats" style="display:flex; gap:15px; margin-bottom:15px; flex-wrap:wrap;">
+                            <span id="fbFoundCount" style="background:rgba(0,210,255,0.1); color:var(--electric-blue); padding:8px 14px; border-radius:8px; font-size:13px; font-weight:bold;"></span>
+                            <span id="fbSuccessCount" style="background:rgba(16,185,129,0.1); color:#10b981; padding:8px 14px; border-radius:8px; font-size:13px; font-weight:bold;"></span>
+                            <span id="fbSkippedCount" style="background:rgba(245,176,65,0.1); color:#f5b041; padding:8px 14px; border-radius:8px; font-size:13px; font-weight:bold; display:none;"></span>
+                            <span id="fbCrossedCount" style="background:rgba(239,68,68,0.15); color:#ef4444; padding:8px 14px; border-radius:8px; font-size:13px; font-weight:bold; display:none;"></span>
+                            <span id="fbFailCount" style="background:rgba(239,68,68,0.1); color:#ef4444; padding:8px 14px; border-radius:8px; font-size:13px; font-weight:bold;"></span>
+                        </div>
+                        <div style="max-height:200px; overflow-y:auto; background:var(--card-bg); border-radius:8px; padding:10px; border:1px solid rgba(128,128,128,0.08);">
+                            <pre id="fbLog" style="font-size:11px; color:var(--text-muted); margin:0; white-space:pre-wrap; direction:ltr; text-align:left;"></pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let GRADES_API = "https://script.google.com/macros/s/AKfycbyATAge8KOnxJorTSRBKhp01ZNC292S0ScLyUGqyAO8WIJaDbNJi_8htuQhoRNooHrI/exec";
+        let _xlsxLibLoaded = false;
+
+        function gotoView(page, view) {
+            localStorage.setItem('savedView', view);
+            window.location.href = page;
+        }
+
+        function getEffectiveApi(originalUrl) {
+            const currentGroup = localStorage.getItem('userGroup') || 'Group A';
+            const groupOverride = localStorage.getItem('GROUP_API_' + currentGroup);
+            return groupOverride || originalUrl;
+        }
+
+        function getApiForGroup(groupName) {
+            var override = localStorage.getItem('GROUP_API_' + groupName);
+            return override || GRADES_API;
+        }
+
+        function getAuthParams() {
+            return '&email=' + encodeURIComponent(localStorage.getItem('userEmail')) + '&token=' + encodeURIComponent(localStorage.getItem('sessionToken')) + '&group=' + encodeURIComponent(localStorage.getItem('userGroup'));
+        }
+
+        function getAuthParamsForGroup(groupName) {
+            return '&email=' + encodeURIComponent(localStorage.getItem('userEmail')) + '&token=' + encodeURIComponent(localStorage.getItem('sessionToken')) + '&group=' + encodeURIComponent(groupName);
+        }
+
+        function showToast(text, type) {
+            if (!type) type = 'success';
+            const t = document.getElementById('toast');
+            t.innerText = text;
+            t.style.background = type === 'success' ? 'linear-gradient(135deg, #10b981, #059669)' : 'linear-gradient(135deg, #ef4444, #dc2626)';
+            t.style.display = 'block';
+            setTimeout(function () { t.style.display = 'none'; }, 4000);
+        }
+
+        function playBeep(type) {
+            if (navigator.vibrate) {
+                if (type === 'success') navigator.vibrate(150);
+                else navigator.vibrate([100, 50, 100, 50, 200]);
+            }
+            try {
+                var ctx = new (window.AudioContext || window.webkitAudioContext)();
+                var osc = ctx.createOscillator();
+                var gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                if (type === 'success') {
+                    osc.type = 'sine';
+                    osc.frequency.value = 800;
+                    gain.gain.value = 0.1;
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.15);
+                } else {
+                    osc.type = 'sawtooth';
+                    osc.frequency.value = 300;
+                    gain.gain.value = 0.1;
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.3);
+                }
+            } catch (e) { console.log('Audio play error', e); }
+        }
+
+        function toggleDarkMode() {
+            document.body.classList.toggle('dark-mode');
+            localStorage.setItem('darkMode', document.body.classList.contains('dark-mode'));
+        }
+
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('open');
+            document.getElementById('overlay').classList.toggle('show');
+        }
+
+        function logout() {
+            var keysToKeep = ['darkMode', 'PERSONAL_LINKS_MAP', 'PERSONAL_API'];
+            for (var i = 0; i < localStorage.length; i++) {
+                var key = localStorage.key(i);
+                if (key.startsWith('GROUP_API_')) keysToKeep.push(key);
+            }
+            var backup = {};
+            keysToKeep.forEach(function (k) { backup[k] = localStorage.getItem(k); });
+            localStorage.clear();
+            Object.keys(backup).forEach(function (k) {
+                if (backup[k] !== null) localStorage.setItem(k, backup[k]);
+            });
+            window.location.href = 'index.html';
+        }
+
+        function loadXlsxLib() {
+            return new Promise(function (resolve, reject) {
+                if (typeof XLSX !== 'undefined') { _xlsxLibLoaded = true; resolve(); return; }
+                var script = document.createElement('script');
+                script.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+                script.onload = function () { _xlsxLibLoaded = true; resolve(); };
+                script.onerror = function () { reject(new Error('Failed to load XLSX library')); };
+                document.head.appendChild(script);
+            });
+        }
+
+        function normalizeCode(val) {
+            if (!val) return null;
+            var trimmed = val.toString().trim().toUpperCase();
+            var arabicMap = { '٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9' };
+            trimmed = trimmed.replace(/[٠-٩]/g, function(c) { return arabicMap[c]; });
+            var match = trimmed.match(/^([A-Z]\d+)(EDUR9)?$/);
+            if (match) return match[1] + 'EDUR9';
+            var numMatch = trimmed.match(/^(\d+)$/);
+            if (numMatch) {
+                var group = localStorage.getItem('userGroup') || 'Group A';
+                var letter = group.replace('Group ', '').trim();
+                return letter + numMatch[1] + 'EDUR9';
+            }
+            return null;
+        }
+
+        function extractCodesFromSheet(rows) {
+            var codes = [];
+            var codeCol = -1;
+            for (var r = 0; r < Math.min(10, rows.length); r++) {
+                var row = rows[r];
+                if (!row) continue;
+                for (var c = 0; c < row.length; c++) {
+                    var cell = (row[c] || '').toString().trim();
+                    if (/^codes?$/i.test(cell)) { codeCol = c; break; }
+                }
+                if (codeCol !== -1) break;
+            }
+            if (codeCol === -1) {
+                for (var r2 = 0; r2 < rows.length; r2++) {
+                    var row2 = rows[r2];
+                    if (!row2) continue;
+                    for (var c2 = 0; c2 < row2.length; c2++) {
+                        var cell2 = (row2[c2] || '').toString().trim();
+                        var code = normalizeCode(cell2);
+                        if (code) codes.push(code);
+                    }
+                }
+            } else {
+                for (var r3 = 0; r3 < rows.length; r3++) {
+                    var row3 = rows[r3];
+                    if (!row3 || !row3[codeCol]) continue;
+                    var cell3 = row3[codeCol].toString().trim();
+                    var code = normalizeCode(cell3);
+                    if (code) codes.push(code);
+                }
+            }
+            return codes.filter(function (v, i, a) { return a.indexOf(v) === i; });
+        }
+
+        function showResults(results, logLines) {
+            var container = document.getElementById('fbResults');
+            var foundEl = document.getElementById('fbFoundCount');
+            var successEl = document.getElementById('fbSuccessCount');
+            var skippedEl = document.getElementById('fbSkippedCount');
+            var failEl = document.getElementById('fbFailCount');
+            var crossedEl = document.getElementById('fbCrossedCount');
+            var logEl = document.getElementById('fbLog');
+            if (!container) return;
+            container.style.display = 'block';
+            var total = results.success + results.fail + results.skipped + (results.crossed || 0);
+            if (foundEl) foundEl.innerText = '📌 تم العثور على: ' + total + ' كود';
+            if (successEl) successEl.innerText = '✅ تم بنجاح: ' + results.success;
+            if (skippedEl) {
+                if (results.skipped) {
+                    skippedEl.style.display = 'inline-block';
+                    skippedEl.innerText = '⏭️ لم يحضر: ' + results.skipped;
+                } else {
+                    skippedEl.style.display = 'none';
+                }
+            }
+            if (crossedEl) {
+                if (results.crossed) {
+                    crossedEl.style.display = 'inline-block';
+                    crossedEl.innerText = '🚫 خارج الصلاحيات: ' + results.crossed;
+                } else {
+                    crossedEl.style.display = 'none';
+                }
+            }
+            if (failEl) failEl.innerText = results.fail ? '❌ فشل: ' + results.fail : '';
+            if (logEl) logEl.innerText = logLines.join('\n');
+        }
+
+        window.processFeedbackImport = async function () {
+            var lec = document.getElementById('fbImportLec').value.trim();
+            if (!lec) return showToast('❌ أدخل رقم المحاضرة', 'error');
+            var fileInput = document.getElementById('fbFileInput');
+            var sheetUrl = document.getElementById('fbSheetUrl').value.trim();
+            var manualCodes = document.getElementById('fbManualCodes').value.trim();
+            var btn = document.getElementById('fbSubmitBtn');
+            if (!fileInput.files.length && !sheetUrl && !manualCodes) return showToast('❌ ارفع ملف Excel أو أدخل رابط Google Sheet أو أدخل أكواد يدوياً', 'error');
+            if (!confirm('هل أنت متأكد من تطبيق Feedback على المحاضرة رقم ' + lec + '؟')) return;
+            btn.disabled = true;
+            btn.innerText = 'جاري المعالجة⏳';
+            showToast('⏳ جاري قراءة البيانات...', 'info');
+            try {
+                var codes = [];
+                if (fileInput.files.length) {
+                    await loadXlsxLib();
+                    var file = fileInput.files[0];
+                    var data = await file.arrayBuffer();
+                    var workbook = XLSX.read(data, { type: 'array' });
+                    var sheet = workbook.Sheets[workbook.SheetNames[0]];
+                    var json = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+                    codes = extractCodesFromSheet(json);
+                } else if (sheetUrl) {
+                    var resp = await fetch(sheetUrl);
+                    if (!resp.ok) throw new Error('فشل تحميل الرابط');
+                    var csvText = await resp.text();
+                    var rows = csvText.split('\n').map(function (r) { return r.split(','); });
+                    codes = extractCodesFromSheet(rows);
+                } else if (manualCodes) {
+                    var lines = manualCodes.split('\n');
+                    for (var i = 0; i < lines.length; i++) {
+                        var code = normalizeCode(lines[i]);
+                        if (code) codes.push(code);
+                    }
+                }
+                if (codes.length === 0) {
+                    btn.disabled = false;
+                    btn.innerText = '🚀 تطبيق الفيدباك على جميع الطلاب';
+                    return showToast('❌ لم يتم العثور على أكواد طلاب في الملف', 'error');
+                }
+                showToast('✅ تم العثور على ' + codes.length + ' كود، جاري تطبيق الفيدباك...', 'success');
+
+                // Use coordinator's own group only
+                var userGroup = localStorage.getItem('userGroup') || 'Group A';
+                var groupLetter = userGroup.replace('Group ', '').trim();
+                var groupName = 'Group ' + groupLetter;
+                var centralApi = getApiForGroup(groupName);
+                var auth = getAuthParamsForGroup(groupName);
+
+                // Check if attendance filter is enabled
+                var considerAttendance = (document.getElementById('fbConsiderAttendance')?.checked ?? true);
+
+                // Fetch attendance for this group
+                var attendanceMap = {};
+                if (considerAttendance) {
+                    try {
+                        var attResp = await fetch(centralApi + '?action=getTop&fromLec=' + lec + '&toLec=' + lec + '&weight=15' + auth).then(function (r) { return r.json(); });
+                        if (attResp && attResp.scores) {
+                            for (var s = 0; s < attResp.scores.length; s++) {
+                                if (parseFloat(attResp.scores[s].total) >= 15) {
+                                    attendanceMap[attResp.scores[s].id] = true;
+                                }
+                            }
+                        }
+                    } catch (e) {
+                        console.log('فشل جلب بيانات الحضور لـ ' + groupName);
+                    }
+                }
+
+                // Fetch existing extra data to preserve attitude + bonus when syncing feedback to personal sheets
+                var existingExtraMap = {};
+                var existingBonusMap = {};
+                var hasIndividualCols = false;
+                try {
+                    var extraResp = await fetch(centralApi + '?action=getTop&extraOnly=1&fromLec=' + lec + '&toLec=' + lec + auth).then(function (r) { return r.json(); });
+                    if (extraResp && extraResp.scores) {
+                        hasIndividualCols = extraResp.scores[0] && extraResp.scores[0].attitude !== undefined;
+                        for (var ex = 0; ex < extraResp.scores.length; ex++) {
+                            var sid = extraResp.scores[ex].id;
+                            if (hasIndividualCols) {
+                                existingExtraMap[sid] = parseFloat(extraResp.scores[ex].attitude) || 0;
+                                existingBonusMap[sid] = parseFloat(extraResp.scores[ex].bonus) || 0;
+                            } else {
+                                var total = parseFloat(extraResp.scores[ex].total) || 0;
+                                existingExtraMap[sid] = total;
+                                // Decompose total to extract bonus
+                                var hasFb = localStorage.getItem('fb_' + sid + '_' + lec);
+                                var hasAtt = localStorage.getItem('att_' + sid + '_' + lec);
+                                var fb = hasFb ? 5 : 0;
+                                var att = hasAtt ? 5 : 0;
+                                if (!hasFb && !hasAtt) {
+                                    if (total >= 10) { fb = 5; att = 5; }
+                                    else if (total >= 5) { att = 5; }
+                                }
+                                existingBonusMap[sid] = Math.max(0, total - fb - att);
+                            }
+                        }
+                    }
+                } catch (e) { /* ignore */ }
+
+                var results = { success: 0, fail: 0, skipped: 0, crossed: 0 };
+                var logLines = [];
+
+                for (var c = 0; c < codes.length; c++) {
+                    var code = codes[c];
+                    // Reject codes from other groups
+                    if (code.charAt(0) !== groupLetter) {
+                        results.crossed++;
+                        logLines.push('❌ ' + code + ' - خارج الصلاحيات (المجموعة ' + code.charAt(0) + ')');
+                        continue;
+                    }
+                    if (considerAttendance && !attendanceMap[code]) {
+                        results.skipped++;
+                        logLines.push('⏭️ [' + groupName + '] ' + code + ' - لم يحضر المحاضرة ' + lec);
+                        continue;
+                    }
+                    try {
+                        var existingExtra = existingExtraMap[code] || 0;
+                        var existingBonus = existingBonusMap[code] || 0;
+                        // Preserve existing attitude: use localStorage first (most reliable),
+                        // fall back to central API
+                        var existingAttitude = localStorage.getItem('att_' + code + '_' + lec) ? 5 : 0;
+                        if (!existingAttitude) {
+                            if (hasIndividualCols) {
+                                existingAttitude = existingExtra >= 5 ? 5 : 0;
+                            } else {
+                                existingAttitude = (attendanceMap[code] || existingExtra >= 10) ? 5 : 0;
+                            }
+                        }
+                        var res = await fetch(centralApi + '?action=saveExtra&qrCode=' + encodeURIComponent(code) + '&lectureNum=' + lec + '&feedback=1' + auth).then(function (r) { return r.json(); });
+                        if (res.status === 'success') {
+                            // Track feedback + attitude state locally
+                            localStorage.setItem('fb_' + code + '_' + lec, '1');
+                            if (existingAttitude >= 5) localStorage.setItem('att_' + code + '_' + lec, '1');
+                            else localStorage.removeItem('att_' + code + '_' + lec);
+                            // Sync to personal sheet: combine existing attitude(5) + feedback(5)
+                            var combinedAtt = existingAttitude + 5;
+                            var linksMap = JSON.parse(localStorage.getItem('PERSONAL_LINKS_MAP') || '{}');
+                            var personalApi = linksMap[code] || linksMap[code + 'EDUR9'] || localStorage.getItem('PERSONAL_API') || '';
+                            if (personalApi) {
+                                await fetch(personalApi + '?action=update&qrCode=' + encodeURIComponent(code) + '&taskName=' + encodeURIComponent('TASK ' + lec) + '&category=' + encodeURIComponent('attitude .10') + '&val=' + combinedAtt).then(function (r) { return r.json(); }).catch(function () {});
+                            }
+                            results.success++;
+                            logLines.push('✅ [' + groupName + '] ' + code + ' - تم');
+                        } else {
+                            results.fail++;
+                            logLines.push('❌ [' + groupName + '] ' + code + ' - ' + (res.message || 'خطأ'));
+                        }
+                    } catch (e) {
+                        results.fail++;
+                        logLines.push('❌ [' + groupName + '] ' + code + ' - فشل الاتصال');
+                    }
+                }
+                showResults(results, logLines);
+                playBeep('success');
+                showToast('✅ تم تطبيق الفيدباك على ' + results.success + ' طالب بنجاح' + (results.fail ? '، فشل ' + results.fail : ''), 'success');
+            } catch (e) {
+                console.error('Feedback import error:', e);
+                showToast('❌ حدث خطأ: ' + e.message, 'error');
+            }
+            btn.disabled = false;
+            btn.innerText = '🚀 تطبيق الفيدباك على جميع الطلاب';
+        };
+
+        // Init on load
+        window.onload = function () {
+            if (typeof renderSidebar === 'function') renderSidebar();
+            if (localStorage.getItem('isLoggedIn') !== 'true') { window.location.href = 'index.html'; return; }
+            if (localStorage.getItem('darkMode') === 'true') document.body.classList.add('dark-mode');
+
+            var rawRole = localStorage.getItem('userRole') || 'CADRE';
+            var role = rawRole.toUpperCase();
+            if (role === 'CADRE') { window.location.href = 'index.html'; return; }
+
+            var isAuthorized = (role === 'TEAM MANAGER' || role === 'ADMIN' || role === 'CO-FOUNDER' || role === 'OWNER' || role === 'COORDINATOR' || role === 'MANAGER');
+            if (!isAuthorized) { window.location.href = 'grades.html'; showToast('❌ ليس لديك صلاحية الوصول لهذه الصفحة', 'error'); return; }
+
+            var name = localStorage.getItem('userName') || 'مهندس';
+            document.getElementById('welcomeName').innerText = '| ' + name;
+            document.getElementById('sideRole').innerText = rawRole;
+
+            var rBadge = document.getElementById('roleBadge');
+            if (rBadge) {
+                rBadge.innerText = role === 'OWNER' ? 'المالك 👑' : role === 'CO-FOUNDER' ? 'CO-Founder 🌟' : role === 'TEAM MANAGER' || role === 'ADMIN' ? 'Team Manager' : role === 'CADRE LEADER' ? 'Cadre Leader 🌟' : role === 'QUALITY CONTROL' ? 'Quality Control 👁️' : role === 'COORDINATOR' || role === 'MANAGER' ? 'Coordinator' : 'Cadre';
+                rBadge.style.display = 'inline-block';
+            }
+
+            var groupVal = localStorage.getItem('userGroup') || 'Group A';
+            var gBadge = document.getElementById('groupBadge');
+            if (gBadge) { gBadge.innerText = groupVal; gBadge.style.display = 'inline-block'; }
+
+            if (role === 'OWNER') document.body.classList.add('role-owner');
+            else if (role === 'CO-FOUNDER') document.body.classList.add('role-co-founder');
+            else if (role === 'TEAM MANAGER' || role === 'ADMIN') document.body.classList.add('role-admin');
+            else if (role === 'CADRE LEADER') document.body.classList.add('role-cadre-leader');
+            else if (role === 'QUALITY CONTROL' || role === 'QC') document.body.classList.add('role-qc');
+            else if (role === 'COORDINATOR' || role === 'MANAGER') document.body.classList.add('role-manager');
+            else document.body.classList.add('role-user');
+
+            // Hide loader
+            var loader = document.getElementById('loader');
+            if (loader) loader.style.display = 'none';
+        };
+
+        window.onerror = function (msg, url, lineNo, columnNo, error) {
+            console.error('Global Error:', msg, url, lineNo, columnNo, error);
+            try {
+                document.getElementById('loaderMsg').innerText = '⚠️ حدث خطأ: ' + msg;
+            } catch (e) { }
+            return false;
+        };
+    </script>
+</body>
+</html>
