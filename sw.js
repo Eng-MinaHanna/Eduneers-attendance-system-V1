@@ -1,7 +1,7 @@
 // Eduneers Service Worker - PWA Support
-const CACHE_NAME = 'eduneers-v2.0.0';
-const STATIC_CACHE = 'eduneers-static-v2.0.0';
-const DYNAMIC_CACHE = 'eduneers-dynamic-v2.0.0';
+const CACHE_NAME = 'eduneers-v2.1.0';
+const STATIC_CACHE = 'eduneers-static-v2.1.0';
+const DYNAMIC_CACHE = 'eduneers-dynamic-v2.1.0';
 
 // Files to cache immediately — local files only. CDN URLs are deliberately
 // NOT in this list: cache.addAll() fails the whole install if any one
@@ -28,6 +28,7 @@ const STATIC_ASSETS = [
   './grades.js',
   './sidebar.js',
   './theme.css',
+  './motion.js',
   './index.css',
   './grades.css'
 ];

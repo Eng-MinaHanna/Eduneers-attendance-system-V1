@@ -262,3 +262,88 @@ tbody tr:hover { background: rgba(56, 189, 248, 0.06); }
   .navbar, .sidebar, .sidebar-overlay, #particles-js, .circuit-bg, .bg-orb { display: none !important; }
   body { background: #fff !important; color: #000; }
 }
+
+/* ============================================================
+   Theme+animation rollout (2026-12-27) — CSS layer only.
+   Aurora title, glass bars, card accent, RTL, standard phone,
+   motion 150-250ms. No id/class renamed, no backend/config touched.
+   ============================================================ */
+:root{
+  --edu-aurora:linear-gradient(90deg,#22d3ee,#38bdf8 30%,#a78bfa 62%,#f5b041);
+  --edu-glass:rgba(13,20,36,.72);
+  --edu-glass-border:rgba(148,197,255,.22);
+  --ease:cubic-bezier(.22,1,.36,1);
+  --dur-fast:.15s;--dur:.18s;--dur-pop:.22s;--dur-slow:.25s;
+}
+html{direction:rtl}
+body{
+  background:
+    radial-gradient(900px 420px at 90% -10%,rgba(8,145,178,.18),transparent 60%),
+    radial-gradient(900px 460px at 0% -10%,rgba(109,40,217,.20),transparent 60%),
+    radial-gradient(700px 380px at 50% 115%,rgba(245,176,65,.10),transparent 60%),
+    #070b16 !important;
+  overflow-x:hidden;
+}
+/* aurora title */
+.nav-brand h2,.brand-text,.sb-brand-name,.mail-hero h2,
+.view-section>div>h3,.container h3{
+  background:var(--edu-aurora) !important;
+  -webkit-background-clip:text !important;background-clip:text !important;
+  -webkit-text-fill-color:transparent;color:transparent !important;
+}
+.nav-brand h2 #welcomeName{-webkit-text-fill-color:#e9eff5;color:#e9eff5}
+/* glass bars */
+.navbar,.tabs-container,.sidebar,.topbar{
+  background:var(--edu-glass) !important;
+  -webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);
+  border-color:var(--edu-glass-border) !important;
+}
+.tabs-container{border:1px solid var(--edu-glass-border);border-radius:999px;padding:6px}
+.tab-item{transition:background var(--dur) var(--ease),color var(--dur) var(--ease),transform var(--dur-fast) var(--ease)}
+.tab-item.active{background:linear-gradient(135deg,#0891b2,#6d28d9) !important;color:#fff !important;-webkit-text-fill-color:#fff}
+.tab-item:active,.btn:active,button:active{transform:scale(.97)}
+/* card accent */
+.glass-card,.card,.mail-form-card,.form-wrapper,.table-container,.chart-container{
+  position:relative;overflow:hidden;
+  background:linear-gradient(160deg,rgba(24,36,58,.88),rgba(10,16,30,.92)) !important;
+  border:1px solid var(--edu-glass-border) !important;border-radius:18px !important;
+  box-shadow:0 12px 32px rgba(2,6,23,.45);
+  transition:transform var(--dur) var(--ease),border-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease);
+}
+.glass-card::before,.card::before,.mail-form-card::before,.form-wrapper::before{
+  content:"";position:absolute;inset-inline:0;top:0;height:3px;background:var(--edu-aurora);opacity:.9;pointer-events:none;
+}
+@media(hover:hover){.glass-card:hover,.card:hover{transform:translateY(-2px);border-color:rgba(167,139,250,.45) !important}}
+/* motion 150-250ms */
+.view-section{animation:eduFadeSlide var(--dur-pop) var(--ease) both}
+@keyframes eduFadeSlide{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.btn,.btn-primary,.btn-secondary,.btn-danger,.nav-btn,.sb-link,input,select,textarea{
+  transition:background var(--dur) var(--ease),color var(--dur) var(--ease),
+    border-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease),transform var(--dur-fast) var(--ease) !important;
+}
+.progress-bar-fill,.bar-fill{transition:width var(--dur-slow) var(--ease)}
+.sidebar-overlay{transition:opacity var(--dur) var(--ease)}
+/* standard phone */
+@media(max-width:768px){
+  .container{padding-inline:12px;max-width:100%}
+  .nav-content{padding-inline:12px;gap:6px;flex-wrap:nowrap}
+  .nav-brand{min-width:0;flex:1}
+  .nav-brand h2{font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tabs-container{max-width:calc(100vw - 16px);overflow-x:auto;scrollbar-width:none}
+  .tabs-container::-webkit-scrollbar{display:none}
+  .tab-item{white-space:nowrap;padding:9px 12px;font-size:14px;min-height:44px}
+  .glass-card,.card,.mail-form-card,.form-wrapper{border-radius:16px !important;padding:16px}
+  input,select,textarea{font-size:16px !important;min-height:46px}
+  .btn,.btn-primary,.btn-secondary,.btn-danger{min-height:46px}
+  .table-container{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  img{max-width:100%;height:auto}
+}
+@media(max-width:400px){
+  .nav-brand h2{font-size:.92rem}
+  .container{padding-inline:10px}
+  .tab-item{padding:8px 10px;font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none !important;transition:none !important}
+}
+@media print{body{background:#fff !important;color:#000 !important}.container h3,.view-section>div>h3{background:none !important;-webkit-text-fill-color:#000;color:#000 !important}}
