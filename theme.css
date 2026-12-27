@@ -347,3 +347,48 @@ body{
   *,*::before,*::after{animation:none !important;transition:none !important}
 }
 @media print{body{background:#fff !important;color:#000 !important}.container h3,.view-section>div>h3{background:none !important;-webkit-text-fill-color:#000;color:#000 !important}}
+
+/* Buttons — strongest tasteful theme (Motion examples inspiration, original CSS):
+   aurora gradient + shine sweep, hover lift, spring press. 150-250ms. */
+.btn,.btn-primary,.btn-submit,.btn-secondary,.btn-danger,.btn-outline,.btn-email,.btn-drive,
+.toggle-btn,.snap-btn,.mail-send-btn,button[type="submit"]{
+  position:relative;overflow:hidden;isolation:isolate;
+  transition:transform .18s cubic-bezier(.34,1.56,.64,1),box-shadow .22s var(--ease),
+    background .18s var(--ease),border-color .18s var(--ease),filter .18s var(--ease) !important;
+}
+.btn-primary,.btn-submit,.mail-send-btn,button[type="submit"]{
+  background:linear-gradient(135deg,#0891b2,#6d28d9 55%,#b45309 130%) !important;
+  color:#fff !important;border:1px solid rgba(167,139,250,.55) !important;
+  box-shadow:0 8px 22px rgba(109,40,217,.35),inset 0 1px 0 rgba(255,255,255,.25);
+}
+.btn-primary::after,.btn-submit::after,.mail-send-btn::after,button[type="submit"]::after{
+  content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%);
+  transform:translateX(120%);transition:transform .25s var(--ease);
+}
+[dir="rtl"] .btn-primary::after,[dir="rtl"] .btn-submit::after,
+[dir="rtl"] .mail-send-btn::after,[dir="rtl"] button[type="submit"]::after{transform:translateX(-120%)}
+@media(hover:hover){
+  .btn-primary:hover,.btn-submit:hover,.mail-send-btn:hover,button[type="submit"]:hover{
+    transform:translateY(-2px);filter:brightness(1.08);
+    box-shadow:0 14px 30px rgba(109,40,217,.45),inset 0 1px 0 rgba(255,255,255,.3);
+  }
+  .btn-primary:hover::after,.btn-submit:hover::after,.mail-send-btn:hover::after,
+  button[type="submit"]:hover::after{transform:translateX(0)}
+  .btn-secondary:hover,.btn-outline:hover,.toggle-btn:hover,.nav-btn:hover{
+    transform:translateY(-1px);border-color:rgba(167,139,250,.65) !important;
+    box-shadow:0 8px 20px rgba(2,6,23,.4);
+  }
+  .btn-danger:hover{transform:translateY(-1px)}
+}
+.btn-secondary,.btn-outline,.toggle-btn{
+  background:rgba(30,41,59,.55) !important;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+}
+.btn:active,.btn-primary:active,.btn-submit:active,.btn-secondary:active,.btn-danger:active,
+.mail-send-btn:active,.nav-btn:active,button:active{transform:scale(.96) !important}
+.btn:focus-visible,button:focus-visible{outline:2px solid #a78bfa;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){
+  .btn,.btn-primary,.btn-submit,.btn-secondary,.btn-danger,.mail-send-btn,button{
+    transition:none !important;transform:none !important}
+  .btn-primary::after,.btn-submit::after,.mail-send-btn::after{display:none}
+}
