@@ -392,3 +392,31 @@ body{
     transition:none !important;transform:none !important}
   .btn-primary::after,.btn-submit::after,.mail-send-btn::after{display:none}
 }
+
+
+/* ============================================================
+   Scroll/back/120Hz completion v2.2.0 (2026-12-28) — same rules
+   as the rest of the system: native momentum scroll, no
+   scroll-coupled animation, no phone backdrop-blur repaint,
+   static background, passive press. Motion lives on taps.
+   ============================================================ */
+html{scroll-behavior:auto !important;overscroll-behavior:auto}
+body{overflow-x:clip !important;background-attachment:scroll !important}
+.view-section{animation:eduFadeOnly .18s ease both !important}
+@keyframes eduFadeOnly{from{opacity:.55}to{opacity:1}}
+/* infinite paint animations off: they repaint while scrolling */
+.circuit-bg,.bg-orb,#particles-js,.particle{animation:none !important}
+.table-container,.sidebar,.monitor-list,[class*="scroll"]{
+  -webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+@media(max-width:768px){
+  /* solid bars on phone: blur is invisible on near-opaque bars
+     but repaints every scroll frame */
+  .navbar,.tabs-container,.sidebar,.topbar,.btn-secondary,.btn-outline,
+  .toggle-btn,.glass-card,.card,.modal-overlay,.monitor-modal{
+    -webkit-backdrop-filter:none !important;backdrop-filter:none !important}
+  .navbar,.tabs-container,.sidebar,.topbar{background:#0d1424 !important}
+  .glass-card,.card{box-shadow:0 4px 14px rgba(2,6,23,.35) !important}
+}
+@media(prefers-reduced-motion:reduce){
+  .view-section{animation:none !important}
+}

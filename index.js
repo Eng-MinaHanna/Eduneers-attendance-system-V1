@@ -11,7 +11,10 @@ document.addEventListener('DOMContentLoaded', () => {
             localStorage.setItem('savedView', view);
             if (window.location.pathname.endsWith(page)) {
               switchView(view);
-              toggleSidebar();
+              // Close (never toggle): switchView may already have closed
+              // the sidebar, and toggling would reopen it over the view.
+              var _sb = document.getElementById('sidebar'); if (_sb) _sb.classList.remove('open');
+              var _ov = document.getElementById('overlay'); if (_ov) _ov.classList.remove('show');
             } else {
               window.location.href = page;
             }

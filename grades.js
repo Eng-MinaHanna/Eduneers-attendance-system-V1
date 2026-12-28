@@ -3,7 +3,8 @@
                     localStorage.setItem('savedView', view);
                     if (window.location.pathname.endsWith(page)) {
                         switchView(view);
-                        toggleSidebar();
+                        var _sb = document.getElementById('sidebar'); if (_sb) _sb.classList.remove('open');
+                        var _ov = document.getElementById('overlay'); if (_ov) _ov.classList.remove('show');
                     } else {
                         window.location.href = page;
                     }
